@@ -534,6 +534,78 @@
           }
         }
       }
+    },
+    "/api/admin/tickets/{id}/reply": {
+      "post": {
+        "tags": [
+          "پنل ادمین"
+        ],
+        "summary": "ارسال پاسخ تیکت و پیوست اختیاری",
+        "operationId": "admin_ticket_reply",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "attachment": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ ثبت شد"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          },
+          "404": {
+            "description": "تیکت پیدا نشد"
+          }
+        }
+      }
     }
   }
 }

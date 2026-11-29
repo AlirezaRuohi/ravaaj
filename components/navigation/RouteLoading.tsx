@@ -11,6 +11,43 @@ function Surface({ children }: { children: ReactNode }) {
   return <div className="space-y-4 rounded-3xl border border-violet-100 bg-white p-4 sm:p-6">{children}</div>;
 }
 
+function DashboardAccountSkeleton() {
+  return (
+    <div className="space-y-5">
+      <Surface>
+        <Block className="h-8 w-32 rounded-full" />
+        <Block className="h-8 w-40" />
+        <Block className="h-5 w-80 max-w-full" />
+      </Surface>
+      <div className="grid gap-2 rounded-3xl border border-violet-100 bg-white p-2 sm:grid-cols-3 sm:p-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex min-h-[76px] items-center gap-3 rounded-[22px] border border-violet-100 px-4 py-3">
+            <Block className="h-11 w-11 shrink-0 !rounded-2xl" />
+            <div className="space-y-2"><Block className="h-4 w-20" /><Block className="h-3 w-24" /></div>
+          </div>
+        ))}
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <Surface>
+          <Block className="h-6 w-36" />
+          <div className="flex flex-col items-center gap-4 rounded-[28px] border border-violet-100 p-4 sm:flex-row">
+            <Block className="h-20 w-20 shrink-0 !rounded-[28px]" />
+            <div className="space-y-2"><Block className="h-5 w-32" /><Block className="h-4 w-24" /></div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((index) => <div key={index} className="space-y-2"><Block className="h-3 w-20" /><Block className="h-12 w-full" /></div>)}
+          </div>
+          <Block className="h-11 w-32" />
+        </Surface>
+        <Surface>
+          <Block className="h-6 w-28" />
+          {[0, 1, 2].map((index) => <Block key={index} className="h-12 w-full" />)}
+        </Surface>
+      </div>
+    </div>
+  );
+}
+
 export function RouteLoading({ kind, label, embedded = false }: { kind: Kind; label: string; embedded?: boolean }) {
   const isForm = kind === "product" || kind === "need" || kind === "campaign";
   const publicKind = isPublicSkeleton(kind) ? kind : null;
@@ -19,7 +56,7 @@ export function RouteLoading({ kind, label, embedded = false }: { kind: Kind; la
     <section dir="rtl" data-route-loading={kind} aria-busy="true" className={embedded ? "w-full" : publicKind ? `mx-auto w-full ${width} px-3 py-4 sm:px-5 lg:px-8` : "mx-auto w-full max-w-7xl p-4 sm:p-8"}>
       <span role="status" className="sr-only">{label}</span>
       <div className="space-y-5" aria-hidden="true">
-        {publicKind ? <PublicRouteSkeleton kind={publicKind} /> : kind === "auth" ? (
+        {publicKind ? <PublicRouteSkeleton kind={publicKind} /> : kind === "dashboard" ? <DashboardAccountSkeleton /> : kind === "auth" ? (
           <div className="mx-auto max-w-md pt-10">
             <Surface><Block className="mx-auto h-8 w-32" /><Block className="h-12 w-full" /><Block className="h-12 w-full" /><Block className="h-11 w-full" /></Surface>
           </div>
@@ -57,11 +94,11 @@ export function RouteLoading({ kind, label, embedded = false }: { kind: Kind; la
               </div>
             ) : (
               <>
-                <Block className={kind === "dashboard" ? "h-14 w-full" : "h-10 w-56 max-w-full"} />
+                <Block className="h-10 w-56 max-w-full" />
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {[0, 1, 2].map((card) => (
                     <Surface key={card}>
-                      <Block className={kind === "dashboard" ? "h-10 w-24" : "aspect-[16/8] w-full"} />
+                      <Block className="aspect-[16/8] w-full" />
                       <Block className="h-5 w-2/3" />
                       <Block className="h-4 w-full" />
                     </Surface>

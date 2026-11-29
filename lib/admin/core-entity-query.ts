@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
 import { prisma } from "@/lib/db/prisma";
+import { readSupportThread } from "@/lib/data/support";
 import type { EntityKind } from "@/app/admin/_data/ravaj-template-db";
 
 export type AdminCorePage = {
@@ -648,7 +649,7 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
   };
 }
 
-async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
+async function ticketPage(options: QueryOptions, includeThread = false): Promise<AdminCorePage> {
   const skip = (options.page - 1) * options.pageSize;
   const q = options.q?.trim();
   const where: Prisma.SupportTicketWhereInput = {
@@ -668,7 +669,11 @@ async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
   const [rows, total] = await Promise.all([
     prisma.supportTicket.findMany({
       where,
-      include: { user: { select: { name: true, phone: true, email: true } }, messages: { orderBy: { createdAt: "asc" } } },
+      include: {
+        user: { select: { name: true, phone: true, email: true } },
+        messages: includeThread ? { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } : false,
+        _count: { select: { messages: true } },
+      },
       orderBy: { updatedAt: "desc" },
       skip,
       take: options.pageSize,
@@ -684,7 +689,8 @@ async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
     total,
     page: options.page,
     pageSize: options.pageSize,
-    data: rows.map((row) => ({
+    data: await Promise.all(rows.map(async (row) => ({
+      ...overlay.get(row.id),
       id: row.id,
       title: row.subject,
       subject: row.subject,
@@ -695,12 +701,12 @@ async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
       reply: row.reply,
       userId: row.userId,
       audienceName: row.user?.name || row.user?.phone || row.user?.email || "کاربر",
-      messages: row.messages.map((message) => ({ ...message, createdAt: iso(message.createdAt) })),
+      messages: includeThread ? await readSupportThread(row) : undefined,
+      messageCount: row._count.messages + 1,
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
       realTicket: true,
-      ...overlay.get(row.id),
-    })),
+    }))),
   };
 }
 
@@ -717,11 +723,12 @@ export async function listAdminCoreEntity(entity: EntityKind, options: QueryOpti
 }
 
 export async function getAdminCoreEntity(entity: EntityKind, id: string) {
-  const page = await listAdminCoreEntity(entity, {
+  const options = {
     q: id,
     page: 1,
     pageSize: 10,
-  });
+  };
+  const page = entity === "tickets" ? await ticketPage(options, true) : await listAdminCoreEntity(entity, options);
   if (!page) return null;
   return page.data.find((row) => String(row.id).toLowerCase() === id.toLowerCase()) ?? null;
 }

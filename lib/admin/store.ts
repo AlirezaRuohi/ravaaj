@@ -1304,7 +1304,7 @@ async function notifyTicketAnswered(
     ownerUserId: ticket.userId,
     payload: {
       title: ticket.subject || "پشتیبانی رواج",
-      targetHref: `/me/support/${encodeURIComponent(ticket.id)}`,
+      targetHref: `/me?view=support&ticket=${encodeURIComponent(ticket.id)}`,
     },
     recipients: [{ type: "USER", id: ticket.userId }],
   });
@@ -1337,7 +1337,7 @@ async function getMergedTicket(recordId: string): Promise<AnyRecord | undefined>
         realTicket: true,
       }
     : { id: recordId };
-  const merged: AnyRecord = { ...core, ...(overlay ?? {}), id: ticket?.id ?? recordId };
+  const merged: AnyRecord = { ...(overlay ?? {}), ...core, id: ticket?.id ?? recordId };
   merged.messages = normalizeTicketMessages(
     merged.id,
     [

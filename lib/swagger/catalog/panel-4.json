@@ -332,10 +332,31 @@
                 "type": "object",
                 "properties": {
                   "body": {
-                    "description": "پارامتر"
+                    "type": "string"
                   }
                 },
-                "additionalProperties": true
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "attachment": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -382,6 +403,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "attachment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه پیام برای دریافت خصوصی پیوست"
           }
         ],
         "responses": {
@@ -392,6 +422,12 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -459,14 +495,52 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id": {
-                    "description": "پارامتر"
+                  "subject": {
+                    "type": "string"
                   },
-                  "status": {
-                    "description": "پارامتر"
+                  "message": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
                   }
                 },
-                "additionalProperties": true
+                "required": [
+                  "subject",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
+                  },
+                  "attachment": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "subject",
+                  "message"
+                ],
+                "additionalProperties": false
               }
             }
           }

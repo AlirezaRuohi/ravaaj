@@ -36,11 +36,12 @@ import {
 import {
   getRisk,
   getStatus,
-  mapStatusToFa,
   type AnyRecord,
 } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { isValidTextInput } from "@/lib/validation/input-validation";
+import { TicketAttachmentField, TicketAttachmentLink } from "@/components/support/TicketAttachmentField";
+import { ticketRequest, TICKET_FILE_LIMIT, type TicketAttachment } from "@/lib/support/ticket-files";
 
 type CaseKind = "tickets" | "complaints";
 type DetailTab = "summary" | "conversation" | "actions" | "timeline";
@@ -224,6 +225,10 @@ function getRelated(row: AnyRecord, kind: CaseKind) {
   );
 }
 
+function priorityLabel(priority: unknown) {
+  return PRIORITY_OPTIONS.find((option) => option.value === priority)?.label ?? "عادی";
+}
+
 function priorityTone(
   priority?: string,
 ): "slate" | "amber" | "rose" | "violet" {
@@ -288,6 +293,7 @@ export function SupportCaseAdminClient({
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<CaseForm>(() => emptyForm(kind));
   const [replyText, setReplyText] = useState("");
+  const [replyAttachment, setReplyAttachment] = useState<File | null>(null);
   const [noteText, setNoteText] = useState("");
   const [decisionText, setDecisionText] = useState("");
   const [enforcementText, setEnforcementText] = useState("");
@@ -415,14 +421,15 @@ export function SupportCaseAdminClient({
   async function request(
     method: "POST" | "PATCH" | "DELETE",
     path: string,
-    body?: AnyRecord,
+    body?: AnyRecord | FormData,
   ) {
     setSaving(true);
     try {
       const res = await fetch(path, {
         method,
-        headers: { "Content-Type": "application/json" },
-        body: body ? JSON.stringify(body) : JSON.stringify({}),
+        ...(body instanceof FormData
+          ? { body }
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "عملیات ناموفق بود.");
@@ -579,18 +586,21 @@ export function SupportCaseAdminClient({
   }
 
   async function sendReply() {
-    if (saving || sendingReplyRef.current) return;
+    if (saving || sendingReplyRef.current || (replyAttachment && replyAttachment.size > TICKET_FILE_LIMIT)) return;
     if (!selected || !isValidTextInput(replyText, { min: 1, max: 5000, multiline: true })) {
       setToast({ type: "warning", text: "متن پاسخ باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     sendingReplyRef.current = true;
     try {
-      const data = await request("PATCH", apiPath(kind, String(selected.id)), {
-        replyText,
-        status: "answered",
-      });
-      if (data) setReplyText("");
+      const path = apiPath(kind, String(selected.id));
+      const data = selected.realTicket
+        ? await request("POST", `${path}/reply`, replyAttachment ? ticketRequest({ body: replyText }, replyAttachment).body as FormData : { body: replyText })
+        : await request("PATCH", path, { replyText, status: "answered" });
+      if (data) {
+        setReplyText("");
+        setReplyAttachment(null);
+      }
     } finally {
       sendingReplyRef.current = false;
     }
@@ -842,7 +852,7 @@ export function SupportCaseAdminClient({
                     <Badge
                       tone={priorityTone(String(row.priority ?? "normal"))}
                     >
-                      {mapStatusToFa(String(row.priority ?? "normal"))}
+                      {priorityLabel(row.priority)}
                     </Badge>
                     <span className="inline-flex items-center justify-center rounded-2xl bg-violet-600 px-3 py-2 text-xs font-black text-white">
                       مشاهده
@@ -888,6 +898,8 @@ export function SupportCaseAdminClient({
           saving={saving}
           replyText={replyText}
           setReplyText={setReplyText}
+          replyAttachment={replyAttachment}
+          setReplyAttachment={setReplyAttachment}
           noteText={noteText}
           setNoteText={setNoteText}
           decisionText={decisionText}
@@ -1001,12 +1013,20 @@ function SupportMetric({
   );
 }
 
+function formatTicketDate(value: unknown) {
+  const raw = String(value ?? "");
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" }) : raw;
+}
+
 function CaseDetail(props: {
   kind: CaseKind;
   record: AnyRecord;
   saving: boolean;
   replyText: string;
   setReplyText: (v: string) => void;
+  replyAttachment: File | null;
+  setReplyAttachment: (file: File | null) => void;
   noteText: string;
   setNoteText: (v: string) => void;
   decisionText: string;
@@ -1026,21 +1046,21 @@ function CaseDetail(props: {
   onRemove: () => void;
 }) {
   const { kind, record } = props;
-  const [activeTab, setActiveTab] = useState<DetailTab>("summary");
+  const [activeTab, setActiveTab] = useState<DetailTab>(kind === "tickets" ? "conversation" : "summary");
   const timeline = Array.isArray(record.timeline) ? record.timeline : [];
   const messages = Array.isArray(record.messages) ? record.messages : [];
   const tabs: { key: DetailTab; label: string }[] = [
     { key: "summary", label: "خلاصه" },
     {
       key: "conversation",
-      label: kind === "tickets" ? "پیام‌ها" : "مدارک و تصمیم",
+      label: kind === "tickets" ? "گفت‌وگو و پاسخ" : "مدارک و تصمیم",
     },
     { key: "actions", label: "عملیات" },
     { key: "timeline", label: "تایم‌لاین" },
   ];
 
   useEffect(() => scheduleEffectTask(() => {
-    setActiveTab("summary");
+    setActiveTab(kind === "tickets" ? "conversation" : "summary");
   }), [record.id, kind]);
 
   return (
@@ -1050,9 +1070,9 @@ function CaseDetail(props: {
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <StatusBadge status={getStatus(record)} />
-              <RiskBadge risk={getRisk(record)} />
+              {kind === "complaints" ? <RiskBadge risk={getRisk(record)} /> : null}
               <Badge tone={priorityTone(String(record.priority ?? "normal"))}>
-                اولویت {mapStatusToFa(String(record.priority ?? "normal"))}
+                اولویت {priorityLabel(record.priority)}
               </Badge>
               {record.realTicket ? (
                 <Badge tone="emerald">تیکت واقعی کاربر</Badge>
@@ -1061,6 +1081,11 @@ function CaseDetail(props: {
             <h2 className="break-words text-lg font-black text-slate-950 sm:text-xl">
               {getCaseTitle(record)}
             </h2>
+            {kind === "tickets" ? <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-slate-600">
+              <span>{getOwner(record, kind)}</span>
+              <span>{String(record.category ?? record.ticketType ?? "پشتیبانی")}</span>
+              {record.createdAt ? <span>ثبت {formatTicketDate(record.createdAt)}</span> : null}
+            </div> : null}
             <p className="mt-2 break-all text-xs font-bold text-slate-400">
               {record.id}
             </p>
@@ -1143,14 +1168,14 @@ function CaseDetail(props: {
         ) : null}
 
         {activeTab === "conversation" ? (
-          <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+          <div className={cn("grid gap-4", kind !== "tickets" && "xl:grid-cols-[1fr_360px]")}>
             {kind === "tickets" ? (
               <>
                 <section className="rounded-2xl border border-slate-100 p-4">
                   <div className="mb-3 flex items-center gap-2">
                     <MessageSquareReply className="h-4 w-4 text-violet-600" />
                     <p className="text-sm font-black text-slate-950">
-                      رشته پیام‌ها
+                      گفت‌وگو با کاربر
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -1177,11 +1202,13 @@ function CaseDetail(props: {
                   value={props.replyText}
                   onChange={props.setReplyText}
                   placeholder="پاسخ قابل مشاهده برای کاربر…"
-                  button="ارسال پاسخ"
+                  button={props.saving ? "در حال ارسال…" : "ارسال پاسخ به کاربر"}
                   onSubmit={props.onReply}
-                  disabled={props.saving}
+                  disabled={props.saving || !props.replyText.trim() || Boolean(props.replyAttachment && props.replyAttachment.size > TICKET_FILE_LIMIT)}
                   maxLength={5000}
-                />
+                >
+                  {record.realTicket ? <TicketAttachmentField file={props.replyAttachment} onChange={props.setReplyAttachment} disabled={props.saving} /> : null}
+                </Composer>
               </>
             ) : (
               <>
@@ -1439,7 +1466,7 @@ function MessageBubble({
           {message.legacy ? <Badge>پاسخ قدیمی</Badge> : null}
         </div>
         <span className="text-[11px] font-bold text-slate-400">
-          {String(message.createdAt ?? "")}
+          {formatTicketDate(message.createdAt)}
         </span>
       </div>
 
@@ -1472,6 +1499,7 @@ function MessageBubble({
           <p className="whitespace-pre-wrap text-sm font-bold leading-7 text-slate-700">
             {String(message.body ?? "")}
           </p>
+          <TicketAttachmentLink attachment={message.attachment as TicketAttachment | undefined} />
           <div className="mt-3 flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={() => setEditing(true)} disabled={saving}>
               ویرایش پیام
@@ -1530,6 +1558,7 @@ function Composer({
   disabled,
   variant = "primary",
   maxLength = 5000,
+  children,
 }: {
   title: string;
   icon: ReactNode;
@@ -1541,6 +1570,7 @@ function Composer({
   disabled: boolean;
   variant?: "primary" | "secondary" | "danger";
   maxLength?: number;
+  children?: ReactNode;
 }) {
   return (
     <Card className="p-4 shadow-none">
@@ -1554,7 +1584,9 @@ function Composer({
         maxLength={maxLength}
         className="admin-textarea min-h-24"
         placeholder={placeholder}
+        aria-label={title}
       />
+      {children ? <div className="mt-2">{children}</div> : null}
       <Button
         className="mt-3 w-full"
         variant={variant}
