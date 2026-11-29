@@ -43,8 +43,8 @@ export default function PublicationConsentActions({ slug, requestId, initialStat
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={() => void respond("allowed")} className="rounded-xl bg-violet-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">اجازه می‌دهم</button>
-        <button type="button" disabled={busy} onClick={() => void respond("declined")} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 disabled:opacity-50">اجازه نمی‌دهم</button>
+        <button type="button" disabled={busy} onClick={() => void respond("allowed")} className="cursor-pointer rounded-xl bg-violet-700 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">اجازه می‌دهم</button>
+        <button type="button" disabled={busy} onClick={() => void respond("declined")} className="cursor-pointer rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">اجازه نمی‌دهم</button>
       </div>
       {error ? <p role="alert" className="text-sm font-bold text-rose-700">{error}</p> : null}
     </div>

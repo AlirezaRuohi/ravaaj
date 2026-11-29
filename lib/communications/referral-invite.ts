@@ -100,7 +100,28 @@ export async function sendReferralInviteEmail(input: {
       reply_to: getRavaajSupportEmailAddress(),
       subject,
       text,
-      html: `<!doctype html><html lang="fa" dir="rtl"><body style="margin:0;background:#f6f4f9;font-family:Tahoma,Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border:1px solid #e7e1ed;border-radius:20px"><tr><td style="padding:28px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><h1 style="margin:20px 0 10px;font-size:21px;line-height:1.8">دعوت‌نامه عضویت در رواج</h1><p style="margin:0;color:#625b69;font-size:14px;line-height:2"><strong>${safeInviterName}</strong> تو را به رواج دعوت کرده است؛ جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب.</p><a href="${safeReferralLink}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:900">پذیرفتن دعوت</a><p style="margin:22px 0 0;color:#9a93a0;font-size:11px;line-height:1.9">این پیام توسط یکی از کاربران رواج برایت ارسال شده است.</p></td></tr></table></td></tr></table></body></html>`,
+      html: `<!doctype html>
+<html lang="fa" dir="rtl">
+  <body dir="rtl" style="direction:rtl;margin:0;background:#f6f4f9;font-family:Tahoma,Arial,sans-serif;color:#18151f">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="center" style="padding:24px 12px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border:1px solid #e7e1ed;border-radius:20px">
+            <tr>
+              <td lang="fa" dir="rtl" align="right" style="direction:rtl;padding:28px;text-align:right">
+                <div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div>
+                <h1 dir="rtl" style="direction:rtl;margin:20px 0 10px;font-size:21px;line-height:1.8">دعوت‌نامه عضویت در رواج</h1>
+                <p dir="rtl" style="direction:rtl;margin:0;color:#625b69;font-size:14px;line-height:2"><strong>${safeInviterName}</strong> تو را به رواج دعوت کرده است؛ جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب.</p>
+                <a href="${safeReferralLink}" dir="rtl" style="direction:rtl;display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:900">پذیرفتن دعوت</a>
+                <p dir="rtl" style="direction:rtl;margin:22px 0 0;color:#9a93a0;font-size:11px;line-height:1.9">این پیام توسط یکی از کاربران رواج برایت ارسال شده است.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`,
     }),
     signal: AbortSignal.timeout(10_000),
   });

@@ -196,14 +196,14 @@ ${siteHost}`;
       }
     </style>
   </head>
-  <body bgcolor="#f7f7f9" style="margin:0;padding:0;background:#f7f7f9;color:#211f26;direction:rtl;-webkit-text-size-adjust:100%;">
+  <body dir="rtl" bgcolor="#f7f7f9" style="margin:0;padding:0;background:#f7f7f9;color:#211f26;direction:rtl;-webkit-text-size-adjust:100%;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all;">${htmlPreheader}</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f7f7f9" style="width:100%;margin:0;background:#f7f7f9;">
       <tr>
         <td class="email-shell" align="center" style="padding:28px 12px;">
           <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:520px;background:#ffffff;border:1px solid #e7e4ea;border-radius:18px;box-shadow:0 8px 24px rgba(33,31,38,0.06);">
             <tr>
-              <td class="email-content" style="padding:28px 28px 24px;">
+              <td class="email-content" dir="rtl" style="direction:rtl;padding:28px 28px 24px;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
                     <td align="center" style="text-align:center;">
@@ -215,7 +215,7 @@ ${siteHost}`;
                     <td style="padding-top:24px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#fbfafc" style="width:100%;background:#fbfafc;border:1px solid #e9e5ee;border-radius:16px;">
                         <tr>
-                          <td class="otp-panel" align="center" style="padding:26px 22px 22px;text-align:center;">
+                          <td class="otp-panel" align="center" dir="rtl" style="direction:rtl;padding:26px 22px 22px;text-align:center;">
                             <p style="margin:0;color:#6d28d9;font-size:12px;line-height:1.8;font-weight:700;">${htmlEyebrow}</p>
                             <h1 class="email-title" style="margin:6px 0 0;color:#211f26;font-size:23px;line-height:1.65;font-weight:800;">${htmlTitle}</h1>
                             <p style="margin:8px 0 0;color:#68636e;font-size:15px;line-height:1.95;font-weight:400;">${htmlDescription}</p>
@@ -231,10 +231,10 @@ ${siteHost}`;
                     </td>
                   </tr>
                   <tr>
-                    <td style="padding-top:18px;color:#716b76;font-size:13px;line-height:1.95;text-align:right;">${htmlSecurityNote}</td>
+                    <td dir="rtl" style="direction:rtl;padding-top:18px;color:#716b76;font-size:13px;line-height:1.95;text-align:right;">${htmlSecurityNote}</td>
                   </tr>
                   <tr>
-                    <td style="padding-top:18px;border-top:1px solid #efedf1;color:#9a949f;font-size:11px;line-height:1.8;text-align:center;">رواج · ${siteHost}</td>
+                    <td style="padding-top:18px;border-top:1px solid #efedf1;color:#9a949f;font-size:11px;line-height:1.8;text-align:center;">رواج · <span dir="ltr" style="direction:ltr;">${siteHost}</span></td>
                   </tr>
                 </table>
               </td>

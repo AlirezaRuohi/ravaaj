@@ -261,6 +261,7 @@ const NOTIF_TEXT_TO_VIEW: Array<{ view: string; keys: string[] }> = [
 
 function notificationTypeToView(type: string, extraText = ""): string | undefined {
   const normalized = String(type || "").trim().toLowerCase();
+  if (normalized.startsWith("content.product.")) return "products";
   if (NOTIF_TYPE_TO_VIEW[normalized]) return NOTIF_TYPE_TO_VIEW[normalized];
   const haystack = `${normalized} ${extraText}`.trim().toLowerCase();
   for (const row of NOTIF_TEXT_TO_VIEW) {
