@@ -1,5 +1,8 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { resolveSelectedAdminRecipients } from "@/lib/notifications/business-events";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED } from "@/lib/notifications/catalog";
+import { persistNotificationEvent } from "@/lib/notifications/events";
 import { decodeSlug } from "@/lib/slugify";
 
 export type DraftPublicationChoice = "allowed" | "declined";
@@ -119,6 +122,7 @@ export async function respondToDraftPublication(slug: string, requestId: string,
     if (current.state !== "pending" && current.state !== choice) {
       return { ok: false as const, status: 409, message: "پاسخ این درخواست قبلاً ثبت شده است." };
     }
+    let adminNotificationQueued = false;
     if (current.state === "pending") {
       await tx.adminRecord.update({
         where: { entity_recordId: draftPublicationKey(product.id) },
@@ -128,7 +132,24 @@ export async function respondToDraftPublication(slug: string, requestId: string,
         where: { eventKey: draftPublicationEventKey(requestId), supersededAt: null },
         data: { supersededAt: new Date() },
       });
+      if (choice === "allowed") {
+        const recipients = await resolveSelectedAdminRecipients(tx, ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED);
+        if (recipients.length) {
+          const event = await persistNotificationEvent(tx, {
+            eventKey: `${draftPublicationEventKey(requestId)}:allowed`,
+            type: ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED,
+            entityType: "product",
+            entityId: product.id,
+            entitySlug: product.slug,
+            ownerUserId: userId,
+            actorUserId: userId,
+            payload: { title: product.title, targetHref: `/admin/products/${encodeURIComponent(product.id)}` },
+            recipients,
+          });
+          adminNotificationQueued = event.created;
+        }
+      }
     }
-    return { ok: true as const, state: choice };
+    return { ok: true as const, state: choice, adminNotificationQueued };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED } from "@/lib/notifications/catalog";
 import { persistNotificationEvent } from "@/lib/notifications/events";
 import type { NotificationRecipient } from "@/lib/notifications/events";
 import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
@@ -11,6 +12,7 @@ export type ReviewEntityKind = "product" | "need" | "campaign";
 export const ADMIN_NOTIFICATION_PERMISSIONS: Record<string, string> = {
   "admin.user.registered": "users.view",
   "admin.content.product.submitted": "products.view",
+  [ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED]: "products.approve",
   "admin.content.need.submitted": "needs.view",
   "admin.content.campaign.submitted": "campaigns.view",
   // The shared edit-review inbox currently requires products.edit_review for
