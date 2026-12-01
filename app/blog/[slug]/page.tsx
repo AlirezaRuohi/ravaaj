@@ -300,6 +300,40 @@ export default async function BlogArticlePage({
             </aside>
           ) : null}
 
+          {article.slug === "ai-era-product-success" ? (
+            <aside dir="rtl" aria-labelledby="ai-era-product-success-cta-title" className="my-10 overflow-hidden rounded-2xl border-2 border-[#202020] bg-[#fbf5e8] text-[#202020] shadow-[5px_5px_0_#202020]">
+              <div className="grid items-center gap-6 p-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:p-8">
+                <div className="mx-auto flex h-36 w-36 items-center justify-center rounded-[2rem] border-2 border-[#202020] bg-[#caddae] shadow-[4px_4px_0_#202020]">
+                  <svg aria-hidden="true" viewBox="0 0 160 140" fill="none" className="h-28 w-28">
+                    <rect x="15" y="24" width="88" height="76" rx="10" fill="#fbf5e8" stroke="#202020" strokeWidth="3"/>
+                    <path d="M29 78 48 58l14 12 23-29m-11 0h11v11" stroke="#202020" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                    <circle cx="119" cy="35" r="17" fill="#f7ce65" stroke="#202020" strokeWidth="3"/>
+                    <path d="M119 26v18m-7-9h14" stroke="#202020" strokeWidth="3" strokeLinecap="round"/>
+                    <circle cx="121" cy="93" r="19" fill="#f7ce65" stroke="#202020" strokeWidth="3"/>
+                    <path d="M111 93h20m-10-10v20" stroke="#202020" strokeWidth="3" strokeLinecap="round"/>
+                    <path d="M104 59h15m-7-7 7 7-7 7" stroke="#202020" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M34 111h64" stroke="#202020" strokeWidth="3" strokeLinecap="round"/>
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-bold text-[#46563b]">از ساختن تا دیده‌شدن</span>
+                  <h2 id="ai-era-product-success-cta-title" className="mt-2 text-xl font-black leading-relaxed sm:text-2xl">محصولت را فقط نساز؛ کاری کن دیده شود.</h2>
+                  <p className="mt-3 text-sm leading-8 text-[#404940]">هوش مصنوعی می‌تواند ساخت محصول را سریع‌تر کند؛ اما برای رسیدن به مخاطب مناسب، باید آن را درست معرفی کنی. محصول دیجیتالت را در رواج ثبت کن تا در کنار دیگر محصولات ایرانی قابل کشف باشد.</p>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <Link href="/me?view=product-submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-[#202020] bg-[#caddae] px-5 py-3 text-sm font-black text-[#202020] shadow-[3px_3px_0_#202020] transition hover:bg-[#d8e8be] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#202020]">
+                      محصولم را معرفی می‌کنم
+                      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                    </Link>
+                    <Link href="/products" className="inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-[#202020] bg-white px-5 py-3 text-sm font-black text-[#202020] transition hover:bg-[#f2f2ed] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#202020]">
+                      محصولات دیجیتال را کشف می‌کنم
+                    </Link>
+                  </div>
+                  <p className="mt-4 text-xs leading-6 text-[#565656]">رواج؛ مرجع معرفی و کشف محصولات دیجیتال ایران</p>
+                </div>
+              </div>
+            </aside>
+          ) : null}
+
           <ArticleComments key={article.id} slug={article.slug} />
 
           <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">
