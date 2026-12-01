@@ -1,15 +1,18 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { RouteLoading } from "./RouteLoading";
 import { isPageNavigation, NAVIGATION_FINISH, NAVIGATION_START } from "@/lib/dashboard/navigation-progress";
 import { navigationSkeleton } from "@/lib/dashboard/navigation-skeleton";
+import styles from "./NavigationProgress.module.css";
 
 const BAR_DELAY = 72;
 const SKELETON_DELAY = 150;
 const FINISH_TIMEOUT = 12_000;
-const STREAMING_PLACEHOLDER = "main [data-route-loading]:not([data-route-loading=calendar], [data-navigation-placeholder] *)";
+const ROUTE_BOUNDARY = "[data-route-boundary-loading]";
+const PAGE_CONTENT = "main, footer, [data-navigation-content]";
+const PAGE_HEADER = "#site-header, [data-dashboard-topbar]";
 
 function NavigationCommit({ onCommit }: { onCommit: () => void }) {
   const pathname = usePathname();
@@ -27,6 +30,7 @@ function NavigationCommit({ onCommit }: { onCommit: () => void }) {
 
 export function NavigationProgress() {
   const commit = useRef(() => {});
+  const placeholderSurface = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState(false);
   const [placeholderHref, setPlaceholderHref] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ href: string; offline: boolean } | null>(null);
@@ -62,8 +66,8 @@ export function NavigationProgress() {
       if (offline) {
         clear();
         setBar(false);
+        setPlaceholderHref(null);
       }
-      setPlaceholderHref(null);
       setFailure({ href: pathname + search + hash, offline });
     }
 
@@ -82,20 +86,19 @@ export function NavigationProgress() {
       if (target?.href === destination.href) return;
       clear();
       target = destination;
+      const showSkeleton = destination.pathname !== settled.pathname && navigationSkeleton(destination) !== null;
       setFailure(null);
-      setPlaceholderHref(null);
+      setPlaceholderHref((current) => current && showSkeleton ? destination.href : null);
       barTimer = window.setTimeout(() => setBar(true), BAR_DELAY);
-      if (destination.pathname !== settled.pathname) {
-        skeletonTimer = window.setTimeout(() => {
-          if (!document.querySelector(STREAMING_PLACEHOLDER)) setPlaceholderHref(destination.href);
-        }, SKELETON_DELAY);
+      if (showSkeleton) {
+        skeletonTimer = window.setTimeout(() => setPlaceholderHref(destination.href), SKELETON_DELAY);
       }
       timeout = window.setTimeout(() => fail(false), FINISH_TIMEOUT);
     }
 
     function onCommit() {
       settled = new URL(window.location.href);
-      const routeIsStreaming = () => document.querySelector(STREAMING_PLACEHOLDER);
+      const routeIsStreaming = () => document.querySelector(ROUTE_BOUNDARY);
       if (!target || !routeIsStreaming()) {
         end();
         return;
@@ -147,6 +150,32 @@ export function NavigationProgress() {
     };
   }, []);
 
+  const maskingPage = placeholderHref !== null;
+  useLayoutEffect(() => {
+    const surface = placeholderSurface.current;
+    if (!maskingPage || !surface) return;
+
+    const pageContent = Array.from(document.querySelectorAll<HTMLElement>(PAGE_CONTENT)).filter((element) => !element.inert);
+    for (const element of pageContent) element.inert = true;
+
+    const header = document.querySelector<HTMLElement>(PAGE_HEADER);
+    const alignSkeleton = () => {
+      const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+      surface.style.paddingBlockStart = `${Math.max(0, headerBottom)}px`;
+    };
+    alignSkeleton();
+    const resize = new ResizeObserver(alignSkeleton);
+    if (header) resize.observe(header);
+    window.addEventListener("resize", alignSkeleton);
+    window.addEventListener("scroll", alignSkeleton, { capture: true, passive: true });
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("resize", alignSkeleton);
+      window.removeEventListener("scroll", alignSkeleton, true);
+      for (const element of pageContent) element.inert = false;
+    };
+  }, [maskingPage]);
+
   const notifyCommit = useCallback(() => commit.current(), []);
   const placeholder = placeholderHref ? navigationSkeleton(new URL(placeholderHref)) : null;
   return (
@@ -158,7 +187,7 @@ export function NavigationProgress() {
         </div>
       ) : null}
       {placeholder ? (
-        <div data-navigation-placeholder className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-40 overflow-hidden bg-[#fbf9ff] sm:top-[72px] xl:top-[84px]">
+        <div ref={placeholderSurface} data-navigation-placeholder className={styles.surface}>
           <RouteLoading {...placeholder} />
         </div>
       ) : null}

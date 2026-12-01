@@ -3,6 +3,15 @@
 :root {
   --background: #fbfcff;
   --foreground: #020617;
+  --site-header-height: 64px;
+}
+
+@media (width >= 40rem) {
+  :root { --site-header-height: 72px; }
+}
+
+@media (width >= 80rem) {
+  :root { --site-header-height: 84px; }
 }
 
 html {

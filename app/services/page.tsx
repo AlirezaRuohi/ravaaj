@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import RavajHeader from "@/components/layout/PublicHeader";
-import RavajFooter from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ServicesClient from "./ServicesClient";
 
@@ -46,9 +44,7 @@ export default function ServicesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
-      <RavajHeader />
       <ServicesClient />
-      <RavajFooter showCta={false} />
     </>
   );
 }
