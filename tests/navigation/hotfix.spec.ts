@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const progress = "[data-navigation-progress]";
-const skeleton = "[data-navigation-placeholder] [data-route-loading]";
+const surface = "[data-navigation-placeholder]";
+const skeleton = `${surface} [data-route-loading]`;
 
 function visibleLink(page: Page, href: string) {
   return page.locator(`a[href="${href}"]:visible`).first();
@@ -57,19 +58,63 @@ test("slow navigation shows feedback, retains the header and clears on commit", 
   }
 });
 
-test("a second desktop navigation cancels the earlier skeleton", async ({ page }) => {
+test("a loading widget in the old page cannot block the destination skeleton or remain interactive", async ({ page }) => {
   const hold = await pausePageResponse(page, "/products");
+  try {
+    await page.goto("/");
+    await waitForLinkHydration(page, "/products");
+    const main = page.locator("main").first();
+    await main.evaluate((element) => {
+      const widget = document.createElement("button");
+      widget.dataset.routeLoading = "list";
+      widget.textContent = "Old loading widget";
+      element.prepend(widget);
+    });
+
+    const headerLink = page.locator('header nav a[href="/products"]:visible').first();
+    await headerLink.click({ noWaitAfter: true });
+    const pending = page.locator(`${skeleton}[data-route-loading="list"]`);
+    await expect(pending).toBeVisible();
+    await expect(main).toHaveCSS("visibility", "hidden");
+    await expect(main).toHaveAttribute("inert", "");
+    await expect(page.locator("footer").last()).toBeHidden();
+    expect(await main.locator("[data-route-loading]").evaluate((element) => {
+      (element as HTMLElement).focus();
+      return document.activeElement === element;
+    })).toBe(false);
+    expect((await page.locator(surface).boundingBox())!.y).toBe(0);
+    const header = (await page.locator("#site-header").boundingBox())!;
+    expect((await pending.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await headerLink.click({ trial: true });
+
+    hold.unblock();
+    await expect(page).toHaveURL(/\/products$/);
+    await expect(page.locator(surface)).toHaveCount(0);
+    await expect(main).toBeVisible();
+    await expect(main).not.toHaveAttribute("inert");
+  } finally {
+    hold.unblock();
+  }
+});
+
+test("a second desktop navigation cancels the earlier skeleton", async ({ page }) => {
+  const products = await pausePageResponse(page, "/products");
+  const campaigns = await pausePageResponse(page, "/hamrahi");
   try {
     await page.goto("/");
     await waitForLinkHydration(page, "/products");
     await visibleLink(page, "/products").click({ noWaitAfter: true });
     await expect(page.locator(`${skeleton}[data-route-loading="list"]`)).toBeVisible();
     await page.locator('header nav a[href="/hamrahi"]:visible').first().click({ noWaitAfter: true });
+    await expect(page.locator(`${skeleton}[data-route-loading="campaigns"]`)).toBeVisible();
+    await expect(page.locator("main").first()).toHaveAttribute("inert", "");
+    campaigns.unblock();
     await expect(page).toHaveURL(/\/hamrahi$/);
     await expect(page.locator(progress)).toHaveCount(0);
     await expect(page.locator(skeleton)).toHaveCount(0);
   } finally {
-    hold.unblock();
+    products.unblock();
+    campaigns.unblock();
   }
 });
 
@@ -83,7 +128,8 @@ test("a stalled navigation offers retry while work is still pending", async ({ p
     const alert = page.locator("[data-navigation-delay]");
     await expect(alert.getByRole("link", { name: "تلاش دوباره" })).toHaveAttribute("href", /\/needs$/, { timeout: 15_000 });
     await expect(page.locator(progress)).toBeVisible();
-    await expect(page.locator(skeleton)).toHaveCount(0);
+    await expect(page.locator(skeleton)).toBeVisible();
+    await expect(page.locator("main").first()).toBeHidden();
     hold.unblock();
     await expect(page).toHaveURL(/\/needs$/);
     await expect(alert).toHaveCount(0);
@@ -93,33 +139,42 @@ test("a stalled navigation offers retry while work is still pending", async ({ p
   }
 });
 
-test.describe("mobile and reduced motion", () => {
-  test.use({ viewport: { width: 393, height: 852 } });
-
-  test("the destination skeleton stays in the viewport without animation and clears when offline", async ({ page }) => {
+for (const width of [393, 768]) {
+  test(`the ${width}px menu and skeleton remain usable with reduced motion and recover when offline`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 852 });
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
     const hold = await pausePageResponse(page, "/needs");
     try {
       await page.goto("/");
-      await waitForLinkHydration(page, "/needs");
-    await visibleLink(page, "/needs").click({ noWaitAfter: true });
+      const menu = page.getByRole("button", { name: "باز کردن منوی اصلی رواج" });
+      await expect(async () => {
+        await menu.click();
+        await expect(page.locator("#ravaj-mobile-menu")).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 5_000 });
+      await page.locator('#ravaj-mobile-menu a[href="/needs"]').click({ noWaitAfter: true });
       const pending = page.locator(`${skeleton}[data-route-loading="needs-list"]`);
       await expect(pending).toBeVisible();
-      await expect(page.locator("[data-navigation-placeholder]")).toHaveCSS("background-color", "rgb(251, 249, 255)");
+      await expect(page.locator(surface)).toHaveCSS("background-color", "rgb(251, 249, 255)");
       await expect(pending.locator(".bg-white").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(page.locator(progress)).toHaveCSS("animation-name", "none");
-      expect(await pending.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(393);
+      const header = (await page.locator("#site-header").boundingBox())!;
+      const loading = (await pending.boundingBox())!;
+      expect(loading.width).toBeLessThanOrEqual(width);
+      expect(loading.y).toBeGreaterThanOrEqual(header.y + header.height);
+      await menu.click({ trial: true });
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
       await expect(page.locator("[data-navigation-delay]")).toContainText("ارتباط اینترنت قطع شد");
       await expect(page.locator("[data-navigation-delay]")).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(pending).toHaveCount(0);
       await expect(page.locator(progress)).toHaveCount(0);
+      await expect(page.locator("main").first()).toBeVisible();
+      await expect(page.locator("main").first()).not.toHaveAttribute("inert");
     } finally {
       hold.unblock();
     }
   });
-});
+}
 
 test("header search tracks programmatic navigation and preserves its URL", async ({ page }) => {
   const hold = await pausePageResponse(page, "/search");
@@ -136,6 +191,18 @@ test("header search tracks programmatic navigation and preserves its URL", async
   } finally {
     hold.unblock();
   }
+});
+
+test("services keeps the same header when opening a service detail", async ({ page }) => {
+  await page.goto("/services");
+  await waitForLinkHydration(page, "/services/design");
+  const header = page.locator("#site-header");
+  await header.evaluate((element) => { element.dataset.testInstance = "shared"; });
+
+  await visibleLink(page, "/services/design").click();
+  await expect(page).toHaveURL(/\/services\/design$/);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(header).toHaveAttribute("data-test-instance", "shared");
 });
 
 test("signed-in dashboard and form links preserve the user session", async ({ page, baseURL }) => {

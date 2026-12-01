@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import PublicHeader from "@/components/layout/PublicHeader";
-import Footer from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ServiceDetailClient from "../[service]/ServiceDetailClient";
 import { serviceDetails } from "../[service]/service-data";
@@ -46,9 +44,7 @@ export default function DevelopmentServicePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} />
-      <PublicHeader />
       <ServiceDetailClient service={serviceDetails.development} />
-      <Footer showCta={false} />
     </>
   );
 }
