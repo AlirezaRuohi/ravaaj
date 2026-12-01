@@ -1,0 +1,16 @@
+.surface {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #fbf9ff;
+}
+
+:global(body):has(.surface) :global(:is(main, footer, [data-navigation-content])) {
+  visibility: hidden;
+}
+
+:global(body:has(#site-header)) .routeBoundary {
+  margin-block-start: var(--site-header-height);
+}

@@ -113,7 +113,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   return (
-    <Suspense fallback={<RouteLoading kind="product-detail" label="در حال بارگذاری جزئیات محصول…" />}>
+    <Suspense fallback={<RouteLoading kind="product-detail" label="در حال بارگذاری جزئیات محصول…" routeBoundary />}>
       <ProductPageContent slug={slug} userId={userId} product={product} />
     </Suspense>
   );
