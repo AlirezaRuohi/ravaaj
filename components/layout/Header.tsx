@@ -793,12 +793,12 @@ export default function RavajHeader({
         aria-label="سربرگ اصلی رواج"
         itemScope
         itemType="https://schema.org/WPHeader"
-        className={`sticky top-0 z-50 w-full -mb-[64px] py-0 sm:-mb-[72px] xl:-mb-[84px] ${className}`}
+        className={`sticky top-0 z-50 w-full -mb-[var(--site-header-height)] py-0 ${className}`}
         style={{ transform: "translateZ(0)" }}
       >
         <div className="mx-auto w-full max-w-[1500px] px-3 sm:px-5 lg:px-8">
           <div
-            className="ravaj-header-panel relative z-20 flex h-[64px] items-center justify-between gap-2 px-2 transition-colors duration-200 sm:h-[72px] sm:gap-3 sm:px-3 min-[1120px]:gap-3 min-[1200px]:gap-3 min-[1280px]:gap-4 xl:h-[84px] xl:px-5"
+            className="ravaj-header-panel relative z-20 flex h-[var(--site-header-height)] items-center justify-between gap-2 px-2 transition-colors duration-200 sm:gap-3 sm:px-3 min-[1120px]:gap-3 min-[1200px]:gap-3 min-[1280px]:gap-4 xl:px-5"
             style={{
               borderRadius: "0 0 28px 28px",
               border: "1px solid rgba(236, 239, 245, 0.95)",
