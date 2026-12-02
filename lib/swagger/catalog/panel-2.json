@@ -10,7 +10,7 @@
             "rawagSession": []
           }
         ],
-        "summary": "خواندن اطلاعات تکمیلی حساب",
+        "summary": "خواندن پاسخ‌های فرم آشنایی حساب",
         "operationId": "getSupplementaryProfile",
         "responses": {
           "200": {

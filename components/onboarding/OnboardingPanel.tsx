@@ -44,7 +44,7 @@ export function OnboardingPanel({ mode, destination = null }: {
         }
         setProfile({ state });
       } catch {
-        if (!controller.signal.aborted) setProfile({ error: "اطلاعات تکمیلی بارگذاری نشد." });
+        if (!controller.signal.aborted) setProfile({ error: "فرم آشنایی بارگذاری نشد." });
       }
     }
     const cancel = scheduleEffectTask(() => void load());
@@ -67,11 +67,11 @@ export function OnboardingPanel({ mode, destination = null }: {
           mode === "settings" && profile.state.completed && !editing ? (
             <div className="form-card completed-card">
               <div>
-                <h2>اطلاعات تکمیلی</h2>
+                <h2>فرم آشنایی</h2>
                 <p className="lead">پاسخ‌های شما ثبت شده‌اند.</p>
               </div>
               <button type="button" className="button back" ref={editButtonRef} onClick={() => setEditing(true)}>
-                ویرایش اطلاعات تکمیلی
+                ویرایش پاسخ‌ها
               </button>
             </div>
           ) : (

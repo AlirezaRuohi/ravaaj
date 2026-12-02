@@ -3,7 +3,7 @@
 import Image from "next/image";
 
 import { useEffect, useRef } from "react";
-import type { OnboardingState } from "@/lib/onboarding/answers";
+import { onboardingOptionLabel, type OnboardingState } from "@/lib/onboarding/answers";
 import { mountOnboarding } from "./form-controller";
 
 export function OnboardingForm({ initial, destination, onComplete, onCancelEdit }: {
@@ -36,28 +36,28 @@ export function OnboardingForm({ initial, destination, onComplete, onCancelEdit 
           <label className="goal">
             <input type="checkbox" name="goal" value="discover" />
             <span className="goal-icon"><Image unoptimized src="/onboarding/goal-discover.svg" alt="" width="24" height="24" /></span>
-            <span className="goal-title">کشف محصولات تازه</span>
+            <span className="goal-title">{onboardingOptionLabel("goal", "discover")}</span>
             <span className="goal-description">ابزارها و محصولات دیجیتال ایرانی را پیدا کنم.</span>
             <span className="choice-mark" aria-hidden="true"></span>
           </label>
           <label className="goal">
             <input type="checkbox" name="goal" value="share" />
             <span className="goal-icon"><Image unoptimized src="/onboarding/goal-share.svg" alt="" width="24" height="24" /></span>
-            <span className="goal-title">معرفی محصولم</span>
+            <span className="goal-title">{onboardingOptionLabel("goal", "share")}</span>
             <span className="goal-description">محصولم را معرفی کنم و از کاربران بازخورد بگیرم.</span>
             <span className="choice-mark" aria-hidden="true"></span>
           </label>
           <label className="goal">
             <input type="checkbox" name="goal" value="needs" />
             <span className="goal-icon"><Image unoptimized src="/onboarding/goal-needs.svg" alt="" width="24" height="24" /></span>
-            <span className="goal-title">ثبت یا بررسی نیازها</span>
+            <span className="goal-title">{onboardingOptionLabel("goal", "needs")}</span>
             <span className="goal-description">نیازی را مطرح کنم یا ببینم دیگران دنبال چه راه‌حلی‌اند.</span>
             <span className="choice-mark" aria-hidden="true"></span>
           </label>
           <label className="goal">
             <input type="checkbox" name="goal" value="support" />
             <span className="goal-icon"><Image unoptimized src="/onboarding/goal-support.svg" alt="" width="24" height="24" /></span>
-            <span className="goal-title">همراهی با یک محصول</span>
+            <span className="goal-title">{onboardingOptionLabel("goal", "support")}</span>
             <span className="goal-description">در ساخت یا رشد محصولی که به آن علاقه دارم، کمک کنم.</span>
             <span className="choice-mark" aria-hidden="true"></span>
           </label>
@@ -76,13 +76,13 @@ export function OnboardingForm({ initial, destination, onComplete, onCancelEdit 
               <span id="age-value" className="dropdown-value">انتخاب بازهٔ سنی</span><span className="chevron" aria-hidden="true"></span>
             </button>
             <ul className="dropdown-options" id="age-options" role="listbox" tabIndex={-1} aria-labelledby="age-label" hidden>
-              <li id="age-u18" role="option" data-value="u18" aria-selected="false">زیر ۱۸ سال</li>
-              <li id="age-18-24" role="option" data-value="18-24" aria-selected="false">۱۸ تا ۲۴ سال</li>
-              <li id="age-25-34" role="option" data-value="25-34" aria-selected="false">۲۵ تا ۳۴ سال</li>
-              <li id="age-35-44" role="option" data-value="35-44" aria-selected="false">۳۵ تا ۴۴ سال</li>
-              <li id="age-45-54" role="option" data-value="45-54" aria-selected="false">۴۵ تا ۵۴ سال</li>
-              <li id="age-55plus" role="option" data-value="55plus" aria-selected="false">۵۵ سال و بیشتر</li>
-              <li id="age-skip" role="option" data-value="skip" aria-selected="false">ترجیح می‌دهم پاسخ ندهم</li>
+              <li id="age-u18" role="option" data-value="u18" aria-selected="false">{onboardingOptionLabel("age", "u18")}</li>
+              <li id="age-18-24" role="option" data-value="18-24" aria-selected="false">{onboardingOptionLabel("age", "18-24")}</li>
+              <li id="age-25-34" role="option" data-value="25-34" aria-selected="false">{onboardingOptionLabel("age", "25-34")}</li>
+              <li id="age-35-44" role="option" data-value="35-44" aria-selected="false">{onboardingOptionLabel("age", "35-44")}</li>
+              <li id="age-45-54" role="option" data-value="45-54" aria-selected="false">{onboardingOptionLabel("age", "45-54")}</li>
+              <li id="age-55plus" role="option" data-value="55plus" aria-selected="false">{onboardingOptionLabel("age", "55plus")}</li>
+              <li id="age-skip" role="option" data-value="skip" aria-selected="false">{onboardingOptionLabel("age", "skip")}</li>
             </ul>
           </div>
         </div>
@@ -95,15 +95,15 @@ export function OnboardingForm({ initial, destination, onComplete, onCancelEdit 
               <button type="button" className="role-toggle" id="role-toggle" aria-controls="roles" aria-expanded="false" hidden>همهٔ نقش‌ها</button>
             </div>
             <div id="roles" className="chips" aria-describedby="roles-hint">
-              <label className="chip"><input type="checkbox" name="role" value="builder" /><span>سازندهٔ محصول</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="specialist" /><span>کارمند یا متخصص</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="freelance" /><span>فریلنسر</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="student" /><span>دانشجو</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="professor" /><span>استاد دانشگاه</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="researcher" /><span>پژوهشگر</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="mentor" /><span>منتور</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="investor" /><span>سرمایه‌گذار</span></label>
-              <label className="chip"><input type="checkbox" name="role" value="other" /><span>سایر</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="builder" /><span>{onboardingOptionLabel("role", "builder")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="specialist" /><span>{onboardingOptionLabel("role", "specialist")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="freelance" /><span>{onboardingOptionLabel("role", "freelance")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="student" /><span>{onboardingOptionLabel("role", "student")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="professor" /><span>{onboardingOptionLabel("role", "professor")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="researcher" /><span>{onboardingOptionLabel("role", "researcher")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="mentor" /><span>{onboardingOptionLabel("role", "mentor")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="investor" /><span>{onboardingOptionLabel("role", "investor")}</span></label>
+              <label className="chip"><input type="checkbox" name="role" value="other" /><span>{onboardingOptionLabel("role", "other")}</span></label>
             </div>
           </fieldset>
 
@@ -119,14 +119,14 @@ export function OnboardingForm({ initial, destination, onComplete, onCancelEdit 
             </button>
             <span id="field-status" className="visually-hidden" role="status"></span>
             <div id="fields" className="chips">
-              <label className="chip"><input type="checkbox" name="field" value="design" /><span>طراحی</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="software" /><span>توسعهٔ نرم‌افزار</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="product" /><span>مدیریت محصول</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="marketing" /><span>بازاریابی و فروش</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="education" /><span>آموزش</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="research" /><span>پژوهش</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="data" /><span>داده و هوش مصنوعی</span></label>
-              <label className="chip"><input type="checkbox" name="field" value="business" /><span>کسب‌وکار</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="design" /><span>{onboardingOptionLabel("field", "design")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="software" /><span>{onboardingOptionLabel("field", "software")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="product" /><span>{onboardingOptionLabel("field", "product")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="marketing" /><span>{onboardingOptionLabel("field", "marketing")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="education" /><span>{onboardingOptionLabel("field", "education")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="research" /><span>{onboardingOptionLabel("field", "research")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="data" /><span>{onboardingOptionLabel("field", "data")}</span></label>
+              <label className="chip"><input type="checkbox" name="field" value="business" /><span>{onboardingOptionLabel("field", "business")}</span></label>
             </div>
           </fieldset>
         </div>
@@ -184,16 +184,16 @@ export function OnboardingForm({ initial, destination, onComplete, onCancelEdit 
         <p className="lead">اگر اسم رواج را چند جا دیده‌اید، همان بار اول را در نظر بگیرید.</p>
         <fieldset className="source-options">
           <legend className="visually-hidden">مسیر آشنایی با رواج</legend>
-          <label className="source"><input type="radio" name="source" value="search" /><span>جست‌وجو در گوگل</span></label>
-          <label className="source"><input type="radio" name="source" value="friend" /><span>معرفی دوست یا همکار</span></label>
-          <label className="source"><input type="radio" name="source" value="instagram" /><span>اینستاگرام</span></label>
-          <label className="source"><input type="radio" name="source" value="telegram" /><span>تلگرام</span></label>
-          <label className="source"><input type="radio" name="source" value="linkedin" /><span>لینکدین</span></label>
-          <label className="source"><input type="radio" name="source" value="event" /><span>دانشگاه یا رویداد</span></label>
-          <label className="source"><input type="radio" name="source" value="media" /><span>یک سایت یا رسانهٔ دیگر</span></label>
-          <label className="source"><input type="radio" name="source" value="ai" /><span>ابزار هوش مصنوعی مثل ChatGPT</span></label>
-          <label className="source"><input type="radio" name="source" value="other" /><span>از راه دیگری</span></label>
-          <label className="source"><input type="radio" name="source" value="unknown" /><span>یادم نیست</span></label>
+          <label className="source"><input type="radio" name="source" value="search" /><span>{onboardingOptionLabel("source", "search")}</span></label>
+          <label className="source"><input type="radio" name="source" value="friend" /><span>{onboardingOptionLabel("source", "friend")}</span></label>
+          <label className="source"><input type="radio" name="source" value="instagram" /><span>{onboardingOptionLabel("source", "instagram")}</span></label>
+          <label className="source"><input type="radio" name="source" value="telegram" /><span>{onboardingOptionLabel("source", "telegram")}</span></label>
+          <label className="source"><input type="radio" name="source" value="linkedin" /><span>{onboardingOptionLabel("source", "linkedin")}</span></label>
+          <label className="source"><input type="radio" name="source" value="event" /><span>{onboardingOptionLabel("source", "event")}</span></label>
+          <label className="source"><input type="radio" name="source" value="media" /><span>{onboardingOptionLabel("source", "media")}</span></label>
+          <label className="source"><input type="radio" name="source" value="ai" /><span>{onboardingOptionLabel("source", "ai")}</span></label>
+          <label className="source"><input type="radio" name="source" value="other" /><span>{onboardingOptionLabel("source", "other")}</span></label>
+          <label className="source"><input type="radio" name="source" value="unknown" /><span>{onboardingOptionLabel("source", "unknown")}</span></label>
         </fieldset>
 
         <div className="referral-details">

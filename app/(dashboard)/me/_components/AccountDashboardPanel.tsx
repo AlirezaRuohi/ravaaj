@@ -107,7 +107,7 @@ const ACCOUNT_SETTINGS_TABS: Array<{
   icon: LucideIcon;
 }> = [
   { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی", icon: User },
-  { id: "supplementary", label: "اطلاعات تکمیلی", description: "هدف و زمینهٔ فعالیت", icon: ClipboardList },
+  { id: "supplementary", label: "فرم آشنایی", description: "هدف و زمینهٔ فعالیت", icon: ClipboardList },
   { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و نشست‌ها", icon: LockKeyhole },
   { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
 ];

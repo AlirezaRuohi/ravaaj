@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseOnboarding } from "./answers";
+import { describeOnboardingAnswers, parseOnboarding } from "./answers";
 import { onboardingHref, safeOnboardingDestination } from "./navigation";
 
 test("validates saved fields and removes details for inactive roles and sources", () => {
@@ -35,4 +35,23 @@ test("keeps local destinations after registration and rejects auth loops and ext
   for (const value of ["https://other.example", "//other.example", "/%5cother.example", "/\\other.example", "/onboarding", "/auth2", "/api/me"]) {
     assert.equal(safeOnboardingDestination(value), "/me", value);
   }
+});
+
+
+test("admin profile rows display labels, custom fields and optional role details", () => {
+  const rows = describeOnboardingAnswers({
+    goal: ["share"], role: ["builder"], field: ["software"], "custom-field": ["فین‌تک"],
+    age: ["25-34"], source: ["event"], "source-details": ["رویداد نمونه"],
+    "product-stage": ["در حال ساخت"],
+  });
+  assert.deepEqual(rows.map((row) => [row.key, row.values]), [
+    ["goal", ["معرفی محصولم"]],
+    ["role", ["سازندهٔ محصول"]],
+    ["field", ["توسعهٔ نرم‌افزار", "فین‌تک"]],
+    ["age", ["۲۵ تا ۳۴ سال"]],
+    ["source", ["دانشگاه یا رویداد"]],
+    ["product-stage", ["در حال ساخت"]],
+    ["source-details", ["رویداد نمونه"]],
+  ]);
+  assert.deepEqual(describeOnboardingAnswers({}), []);
 });

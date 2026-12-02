@@ -1,9 +1,67 @@
-const enumeratedFields: Record<string, { values: string[]; limit: number }> = {
-  goal: { values: ["discover", "share", "needs", "support"], limit: 4 },
-  role: { values: ["builder", "specialist", "freelance", "student", "professor", "researcher", "mentor", "investor", "other"], limit: 2 },
-  field: { values: ["design", "software", "product", "marketing", "education", "research", "data", "business"], limit: 8 },
-  age: { values: ["u18", "18-24", "25-34", "35-44", "45-54", "55plus", "skip"], limit: 1 },
-  source: { values: ["search", "friend", "instagram", "telegram", "linkedin", "event", "media", "ai", "other", "unknown"], limit: 1 },
+const enumeratedFields: Record<string, { label: string; options: Record<string, string>; limit: number }> = {
+  goal: {
+    label: "هدف از عضویت در رواج", limit: 4,
+    options: {
+      "discover": "کشف محصولات تازه",
+      "share": "معرفی محصولم",
+      "needs": "ثبت یا بررسی نیازها",
+      "support": "همراهی با یک محصول",
+    },
+  },
+  role: {
+    label: "نقش‌ها", limit: 2,
+    options: {
+      "builder": "سازندهٔ محصول",
+      "specialist": "کارمند یا متخصص",
+      "freelance": "فریلنسر",
+      "student": "دانشجو",
+      "professor": "استاد دانشگاه",
+      "researcher": "پژوهشگر",
+      "mentor": "منتور",
+      "investor": "سرمایه‌گذار",
+      "other": "سایر",
+    },
+  },
+  field: {
+    label: "حوزه‌های فعالیت", limit: 8,
+    options: {
+      "design": "طراحی",
+      "software": "توسعهٔ نرم‌افزار",
+      "product": "مدیریت محصول",
+      "marketing": "بازاریابی و فروش",
+      "education": "آموزش",
+      "research": "پژوهش",
+      "data": "داده و هوش مصنوعی",
+      "business": "کسب‌وکار",
+    },
+  },
+  age: {
+    label: "بازهٔ سنی", limit: 1,
+    options: {
+      "u18": "زیر ۱۸ سال",
+      "18-24": "۱۸ تا ۲۴ سال",
+      "25-34": "۲۵ تا ۳۴ سال",
+      "35-44": "۳۵ تا ۴۴ سال",
+      "45-54": "۴۵ تا ۵۴ سال",
+      "55plus": "۵۵ سال و بیشتر",
+      "skip": "ترجیح می‌دهم پاسخ ندهم",
+    },
+  },
+  source: {
+    label: "مسیر آشنایی با رواج", limit: 1,
+    options: {
+      "search": "جست‌وجو در گوگل",
+      "friend": "معرفی دوست یا همکار",
+      "instagram": "اینستاگرام",
+      "telegram": "تلگرام",
+      "linkedin": "لینکدین",
+      "event": "دانشگاه یا رویداد",
+      "media": "یک سایت یا رسانهٔ دیگر",
+      "ai": "ابزار هوش مصنوعی مثل ChatGPT",
+      "other": "از راه دیگری",
+      "unknown": "یادم نیست",
+    },
+  },
 };
 const detailedSources = new Set(["instagram", "telegram", "linkedin", "event", "media", "ai", "other"]);
 const productStages = ["ایده", "در حال ساخت", "آمادهٔ معرفی", "منتشر شده"];
@@ -40,7 +98,7 @@ export function parseOnboarding(input: Record<string, unknown>): OnboardingState
   }
 
   try {
-    for (const [name, { limit, values }] of Object.entries(enumeratedFields)) read(name, limit, 20, values);
+    for (const [name, { limit, options }] of Object.entries(enumeratedFields)) read(name, limit, 20, Object.keys(options));
     const custom = read("custom-field", 8, 60);
     if (custom.some((value) => !/[\p{L}\p{N}]/u.test(value))) return null;
     if (custom.length) {
@@ -60,3 +118,38 @@ export function parseOnboarding(input: Record<string, unknown>): OnboardingState
 
   return { answers, step: input.step, completed: input.completed };
 }
+
+
+const detailLabels: Record<string, string> = {
+  "research-area": "حوزهٔ تدریس یا پژوهش",
+  "academic-institution": "دانشگاه یا مرکز پژوهشی",
+  "study-area": "رشته و مقطع تحصیلی",
+  "study-institution": "دانشگاه",
+  "product-name": "نام یا لینک محصول",
+  "product-stage": "مرحلهٔ محصول",
+  "job-title": "عنوان شغلی یا تخصص",
+  portfolio: "لینک نمونه‌کار",
+  "source-details": "توضیح مسیر آشنایی",
+};
+
+export function onboardingOptionLabel(field: string, value: string) {
+  const options = enumeratedFields[field]?.options;
+  return options && Object.hasOwn(options, value) ? options[value] : value;
+}
+
+export function describeOnboardingAnswers(answers: OnboardingAnswers) {
+  return [...Object.entries(enumeratedFields).map(([key, { label }]) => ({
+    key,
+    label,
+    values: [
+      ...(answers[key] ?? []).map((value) => onboardingOptionLabel(key, value)),
+      ...(key === "field" ? answers["custom-field"] ?? [] : []),
+    ],
+  })), ...Object.entries(detailLabels).map(([key, label]) => ({
+    key, label, values: answers[key] ?? [],
+  }))].filter((row) => row.values.length > 0);
+}
+
+export type AdminOnboardingResponse =
+  | { status: "not-started" | "draft" }
+  | { status: "completed"; updatedAt: string; rows: ReturnType<typeof describeOnboardingAnswers> };

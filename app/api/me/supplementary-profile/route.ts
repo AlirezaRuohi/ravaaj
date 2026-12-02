@@ -12,7 +12,7 @@ function json(data: object, status = 200) {
 
 export async function GET() {
   const userId = await getSessionUserId();
-  if (!userId) return json({ message: "برای دیدن اطلاعات وارد حساب شوید." }, 401);
+  if (!userId) return json({ message: "برای دیدن پاسخ‌های فرم آشنایی وارد حساب شوید." }, 401);
   try {
     const profile = await prisma.userSupplementaryProfile.findUnique({
       where: { userId },
@@ -22,7 +22,7 @@ export async function GET() {
       ? { answers: profile.answers, step: profile.step, completed: Boolean(profile.completedAt) }
       : { answers: {}, step: 0, completed: false });
   } catch {
-    return json({ message: "اطلاعات تکمیلی فعلاً در دسترس نیست." }, 503);
+    return json({ message: "فرم آشنایی فعلاً در دسترس نیست." }, 503);
   }
 }
 
@@ -59,6 +59,6 @@ export async function PUT(request: Request) {
     }
     return json({ ok: true });
   } catch {
-    return json({ message: "ذخیره اطلاعات تکمیلی ممکن نشد. دوباره تلاش کنید." }, 503);
+    return json({ message: "ذخیرهٔ پاسخ‌های فرم آشنایی ممکن نشد. دوباره تلاش کنید." }, 503);
   }
 }
