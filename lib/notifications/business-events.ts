@@ -218,14 +218,17 @@ export async function persistContentReviewDecision(
     publicReason?: string | null;
     force?: boolean;
     publishedNow?: boolean;
+    /** Emit a correction-request event without changing the publication status. */
+    eventStatus?: "needs_edit";
+    correctionMode?: "keep_published" | "pause_publication";
     targetHref: string;
   },
 ) {
-  if (["approved", "published"].includes(input.afterStatus)) {
+  if (["approved", "published"].includes(input.afterStatus) && input.eventStatus !== "needs_edit") {
     await enqueueMakerPublication(tx, input.kind, input.entityId);
   }
   if (input.beforeStatus === input.afterStatus && !input.force) return null;
-  const notificationStatus = input.publishedNow ? "published" : input.afterStatus;
+  const notificationStatus = input.publishedNow ? "published" : input.eventStatus ?? input.afterStatus;
   const type = reviewEventType(input.kind, notificationStatus);
   if (!type) return null;
   const recipients = await resolveReviewRecipients(tx, input);
@@ -251,6 +254,7 @@ export async function persistContentReviewDecision(
       status: input.afterStatus,
       reviewRound: priorCount + 1,
       publicReason: input.publicReason?.trim() || null,
+      ...(input.correctionMode ? { correctionMode: input.correctionMode } : {}),
       targetHref: input.targetHref,
     },
     recipients,

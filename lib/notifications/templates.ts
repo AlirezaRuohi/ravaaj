@@ -98,15 +98,20 @@ export function buildNotificationCopy(
     };
   }
   if (eventType.endsWith(".review.needs_changes")) {
+    const keepPublished = text(payload.correctionMode) === "keep_published";
     return {
-      title: `برای ادامه بررسی ${title} چند اصلاح لازم است`,
-      body: publicReason
-        ? `برای ادامه بررسی این موارد را اصلاح کن: ${publicReason}`
-        : "برای ادامه بررسی چند مورد نیاز به اصلاح دارد. جزئیات را در صفحه همان محتوا ببین.",
-      ctaLabel: "بررسی و اصلاح",
+      title: keepPublished ? `درخواست اصلاح ${title} ثبت شد` : `برای ادامه بررسی ${title} چند اصلاح لازم است`,
+      body: keepPublished
+        ? publicReason
+          ? `صفحه محصولت همچنان در رواج منتشر است. لطفاً این مورد را اصلاح کن: ${publicReason}`
+          : "صفحه محصولت همچنان در رواج منتشر است. لطفاً اصلاحات درخواستی را انجام بده."
+        : publicReason
+          ? `برای ادامه بررسی این موارد را اصلاح کن: ${publicReason}`
+          : "برای ادامه بررسی چند مورد نیاز به اصلاح دارد. جزئیات را در صفحه همان محتوا ببین.",
+      ctaLabel: keepPublished ? "ویرایش محصول" : "بررسی و اصلاح",
       targetHref,
-      pushTitle: "برای ادامه بررسی، اصلاح لازم است",
-      pushBody: "جزئیات اصلاح را داخل رواج ببین.",
+      pushTitle: keepPublished ? "برای محصول منتشرشده اصلاح ثبت شد" : "برای ادامه بررسی، اصلاح لازم است",
+      pushBody: keepPublished ? "محصول همچنان در رواج قابل مشاهده است. جزئیات اصلاح را ببین." : "جزئیات اصلاح را داخل رواج ببین.",
     };
   }
   if (eventType.endsWith(".review.rejected")) {

@@ -81,6 +81,7 @@ type ProductFaqItem = { question: string; answer: string };
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
 type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
+type ProductCorrectionMode = "keep_published" | "pause_publication";
 
 type Owner = {
   id: string;
@@ -903,6 +904,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
   const [correctionCandidate, setCorrectionCandidate] = useState<AdminProduct | null>(null);
   const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionMode, setCorrectionMode] = useState<ProductCorrectionMode>("keep_published");
   const [correctionRequestKey, setCorrectionRequestKey] = useState("");
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
   const [rejectionCandidate, setRejectionCandidate] = useState<AdminProduct | null>(null);
@@ -1062,10 +1064,10 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     }
   }
 
-  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string, requestKey?: string): Promise<boolean> {
+  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string, requestKey?: string, correctionMode?: ProductCorrectionMode): Promise<boolean> {
     setMessage(null);
     try {
-      const isCorrectionRequest = nextStatus === "needs_edit";
+      const isCorrectionRequest = nextStatus === "needs_edit" || correctionMode !== undefined;
       const isRejection = nextStatus === "rejected";
       const publicReason = auditReason?.trim().replace(/^درخواست اصلاح:\s*/i, "").trim();
       const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
@@ -1073,7 +1075,8 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
         ? { status: "rejected", reason: "رد محصول: " + (auditReason?.trim() || ""), publicReason: auditReason?.trim() || "" }
         : isCorrectionRequest
         ? {
-            status: nextStatus,
+            status: correctionMode === "keep_published" ? product.status : "needs_edit",
+            correctionMode: correctionMode ?? "pause_publication",
             reason,
             publicReason: publicReason || "درخواست اصلاح محصول",
             resendCorrection: true,
@@ -1153,6 +1156,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
 
   function requestCorrection(product: AdminProduct) {
     setCorrectionReason("");
+    setCorrectionMode(["approved", "published"].includes(product.status) ? "keep_published" : "pause_publication");
     setCorrectionRequestKey(crypto.randomUUID());
     setCorrectionCandidate(product);
   }
@@ -1160,6 +1164,11 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   function updateCorrectionReason(value: string) {
     if (value !== correctionReason) setCorrectionRequestKey(crypto.randomUUID());
     setCorrectionReason(value);
+  }
+
+  function updateCorrectionMode(value: ProductCorrectionMode) {
+    if (value !== correctionMode) setCorrectionRequestKey(crypto.randomUUID());
+    setCorrectionMode(value);
   }
 
   async function submitCorrection() {
@@ -1170,7 +1179,8 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     if (!correctionRequestKey) setCorrectionRequestKey(requestKey);
     setCorrectionSubmitting(true);
     try {
-      const submitted = await quickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`, requestKey);
+      const nextStatus = correctionMode === "keep_published" ? product.status : "needs_edit";
+      const submitted = await quickStatus(product, nextStatus, `درخواست اصلاح: ${reason}`, requestKey, correctionMode);
       if (submitted) {
         setCorrectionCandidate(null);
         setCorrectionReason("");
@@ -1353,8 +1363,10 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       <ProductCorrectionDialog
         product={correctionCandidate}
         reason={correctionReason}
+        mode={correctionMode}
         submitting={correctionSubmitting}
         onReasonChange={updateCorrectionReason}
+        onModeChange={updateCorrectionMode}
         onClose={() => { if (!correctionSubmitting) { setCorrectionCandidate(null); setCorrectionReason(""); setCorrectionRequestKey(""); } }}
         onSubmit={() => void submitCorrection()}
       />
@@ -1512,15 +1524,19 @@ function ProductDeleteDialog({
 function ProductCorrectionDialog({
   product,
   reason,
+  mode,
   submitting,
   onReasonChange,
+  onModeChange,
   onClose,
   onSubmit,
 }: {
   product: AdminProduct | null;
   reason: string;
+  mode: ProductCorrectionMode;
   submitting: boolean;
   onReasonChange: (value: string) => void;
+  onModeChange: (value: ProductCorrectionMode) => void;
   onClose: () => void;
   onSubmit: () => void;
 }) {
@@ -1532,9 +1548,40 @@ function ProductCorrectionDialog({
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
           <div>
             <h2 id="product-correction-title" className="text-base font-black text-slate-950">{product.status === "needs_edit" ? "ارسال درخواست اصلاح مجدد" : "ثبت درخواست اصلاح"}</h2>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{product.status === "needs_edit" ? "اگر پس از دریافت اصلاحات هنوز ایرادی باقی مانده، دلیل جدید را ثبت کن تا دوباره برای سازنده ارسال شود." : "دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد."}</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{product.status === "needs_edit" ? "اگر پس از دریافت اصلاحات هنوز ایرادی باقی مانده، دلیل جدید را ثبت کن تا دوباره برای سازنده ارسال شود." : ["approved", "published"].includes(product.status) ? "دلیل اصلاح را مشخص کن و تعیین کن محصول در زمان اصلاح روی سایت بماند یا موقتاً از انتشار خارج شود." : "دلیل اصلاح را مشخص کن. این محصول در حال حاضر منتشر نیست و تا تأیید مجدد عمومی نخواهد شد."}</p>
           </div>
         </div>
+        {["approved", "published"].includes(product.status) ? (
+          <div className="mt-4 space-y-2">
+            <p className="text-xs font-black text-slate-600">رفتار انتشار محصول</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                aria-pressed={mode === "keep_published"}
+                disabled={submitting}
+                onClick={() => onModeChange("keep_published")}
+                className={cn("rounded-2xl border p-3 text-right transition", mode === "keep_published" ? "border-emerald-300 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-200 bg-white hover:border-emerald-200")}
+              >
+                <span className="flex items-center gap-2 text-xs font-black text-slate-900"><Globe2 className="h-4 w-4 text-emerald-700" /> محصول روی سایت بماند</span>
+                <span className="mt-2 block text-[11px] font-bold leading-5 text-slate-500">گزینه پیشنهادی؛ محصول تا زمان اصلاح و بررسی مجدد قابل مشاهده است.</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "pause_publication"}
+                disabled={submitting}
+                onClick={() => onModeChange("pause_publication")}
+                className={cn("rounded-2xl border p-3 text-right transition", mode === "pause_publication" ? "border-amber-300 bg-amber-50 ring-2 ring-amber-100" : "border-slate-200 bg-white hover:border-amber-200")}
+              >
+                <span className="flex items-center gap-2 text-xs font-black text-slate-900"><PauseCircle className="h-4 w-4 text-amber-700" /> توقف انتشار تا اصلاح</span>
+                <span className="mt-2 block text-[11px] font-bold leading-5 text-slate-500">محصول تا اصلاح و تأیید مجدد از سایت برداشته می‌شود.</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600 ring-1 ring-slate-100">
+            {product.status === "needs_edit" ? "این محصول در حال حاضر از انتشار خارج است؛ درخواست جدید نیز با همین وضعیت برای سازنده ارسال می‌شود." : "این محصول هنوز منتشر نشده است؛ درخواست اصلاح، انتشار آن را تا تأیید مجدد متوقف نگه می‌دارد."}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           {PRODUCT_CORRECTION_REASONS.map((item) => (
             <button key={item} type="button" disabled={submitting} onClick={() => onReasonChange(item)} className={cn("rounded-full px-3 py-2 text-xs font-black ring-1 transition", reason === item ? "bg-amber-400 text-slate-950 ring-amber-300" : "bg-amber-50 text-amber-800 ring-amber-100 hover:bg-amber-100")}>{item}</button>
@@ -1692,6 +1739,7 @@ function SmartReviewActions({ product, onQuickStatus, onDecideLaunch, launchDeci
     return (
       <>
         <button type="button" onClick={() => void onQuickStatus(product, "paused")} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100"><PauseCircle className="h-3.5 w-3.5" /> توقف</button>
+        {onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
         {onRequestRejection ? <button type="button" onClick={onRequestRejection} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Ban className="h-3.5 w-3.5" /> رد محصول</button> : null}
       </>
     );
