@@ -581,31 +581,31 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
           <Card className="p-4 sm:p-5">
             <h2 className="text-sm font-black text-slate-900">اطلاعات اصلی</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="عنوان مقاله" className="sm:col-span-2"><input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} className="admin-search-input" maxLength={180} /></Field>
+              <Field label="عنوان مقاله" className="sm:col-span-2"><input disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} className="admin-search-input" maxLength={180} /></Field>
               <Field label="اسلاگ URL" hint="بعد از انتشار با احتیاط تغییر دهید.">
                 <div className="flex gap-2">
-                  <input value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} className="admin-search-input min-w-0 flex-1" dir="ltr" maxLength={160} />
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setDraft((current) => ({ ...current, slug: normalizeSlug(current.title) }))}>ساخت</Button>
+                  <input disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.slug} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} className="admin-search-input min-w-0 flex-1" dir="ltr" maxLength={160} />
+                  <Button type="button" variant="secondary" size="sm" disabled={Boolean(activeOperation) || articleEditingLocked} onClick={() => setDraft((current) => ({ ...current, slug: normalizeSlug(current.title) }))}>ساخت</Button>
                 </div>
               </Field>
-              <Field label="دسته‌بندی"><select value={draft.categoryKey} onChange={(event) => setDraft((current) => ({ ...current, categoryKey: event.target.value as BlogCategoryKey }))} className="admin-search-input">{CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
-              <Field label="خلاصه مقاله" hint={`${draft.excerpt.length.toLocaleString("fa-IR")} / ۶۰۰`} className="sm:col-span-2"><textarea value={draft.excerpt} onChange={(event) => setDraft((current) => ({ ...current, excerpt: event.target.value }))} className="admin-search-input min-h-28 resize-y py-3" maxLength={600} /></Field>
-              <Field label="زمان مطالعه (دقیقه)"><input type="number" min={1} max={90} value={draft.readTimeMinutes} onChange={(event) => setDraft((current) => ({ ...current, readTimeMinutes: Number(event.target.value) }))} className="admin-search-input" /></Field>
+              <Field label="دسته‌بندی"><select disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.categoryKey} onChange={(event) => setDraft((current) => ({ ...current, categoryKey: event.target.value as BlogCategoryKey }))} className="admin-search-input">{CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+              <Field label="خلاصه مقاله" hint={`${draft.excerpt.length.toLocaleString("fa-IR")} / ۶۰۰`} className="sm:col-span-2"><textarea disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.excerpt} onChange={(event) => setDraft((current) => ({ ...current, excerpt: event.target.value }))} className="admin-search-input min-h-28 resize-y py-3" maxLength={600} /></Field>
+              <Field label="زمان مطالعه (دقیقه)"><input disabled={Boolean(activeOperation) || articleEditingLocked} type="number" min={1} max={90} value={draft.readTimeMinutes} onChange={(event) => setDraft((current) => ({ ...current, readTimeMinutes: Number(event.target.value) }))} className="admin-search-input" /></Field>
               <Field label="وضعیت انتشار"><div className="admin-search-input flex items-center bg-slate-50 text-xs font-black">{({draft:"پیش‌نویس",in_review:"در انتظار بررسی",approved:"تأییدشده",scheduled:"زمان‌بندی‌شده",published:"منتشرشده",paused:"متوقف"})[draft.status]}</div></Field>
             </div>
           </Card>
 
           <Card className="p-4 sm:p-5">
             <div className="mb-4"><h2 className="text-sm font-black text-slate-900">ویرایشگر حرفه‌ای مقاله</h2><p className="mt-1 text-xs font-bold text-slate-500">نوشتن فارسی و انگلیسی، تیترها، لینک، جدول، تصویر، کد و پیش‌نمایش.</p></div>
-            <PersianArticleEditor value={draft.richDocument} onChange={(richDocument) => setDraft(current=>({...current,richDocument}))}/>
+            <PersianArticleEditor readonly={Boolean(activeOperation) || articleEditingLocked} value={draft.richDocument} onChange={(richDocument) => setDraft(current=>({...current,richDocument}))}/>
           </Card>
 
           <Card className="p-4 sm:p-5">
             <h2 className="text-sm font-black text-slate-900">SEO مقاله</h2>
             <div className="mt-4 grid gap-4">
-              <Field label="عنوان SEO" hint={`${draft.seoTitle.length.toLocaleString("fa-IR")} / ۱۸۰`}><input value={draft.seoTitle} onChange={(event) => setDraft((current) => ({ ...current, seoTitle: event.target.value }))} className="admin-search-input" maxLength={180} /></Field>
-              <Field label="توضیحات SEO" hint={`${draft.seoDescription.length.toLocaleString("fa-IR")} / ۳۲۰`}><textarea value={draft.seoDescription} onChange={(event) => setDraft((current) => ({ ...current, seoDescription: event.target.value }))} className="admin-search-input min-h-24 resize-y py-3" maxLength={320} /></Field>
-              <Field label="کلمات کلیدی" hint="با ویرگول جدا کنید."><input value={draft.seoKeywords} onChange={(event) => setDraft((current) => ({ ...current, seoKeywords: event.target.value }))} className="admin-search-input" /></Field>
+              <Field label="عنوان SEO" hint={`${draft.seoTitle.length.toLocaleString("fa-IR")} / ۱۸۰`}><input disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.seoTitle} onChange={(event) => setDraft((current) => ({ ...current, seoTitle: event.target.value }))} className="admin-search-input" maxLength={180} /></Field>
+              <Field label="توضیحات SEO" hint={`${draft.seoDescription.length.toLocaleString("fa-IR")} / ۳۲۰`}><textarea disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.seoDescription} onChange={(event) => setDraft((current) => ({ ...current, seoDescription: event.target.value }))} className="admin-search-input min-h-24 resize-y py-3" maxLength={320} /></Field>
+              <Field label="کلمات کلیدی" hint="با ویرگول جدا کنید."><input disabled={Boolean(activeOperation) || articleEditingLocked} value={draft.seoKeywords} onChange={(event) => setDraft((current) => ({ ...current, seoKeywords: event.target.value }))} className="admin-search-input" /></Field>
             </div>
           </Card>
         </div>
@@ -614,7 +614,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
           <Card className="overflow-hidden p-0">
             <div className="p-4"><h2 className="text-sm font-black text-slate-900">تصویر کاور</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">URL یا مسیر رسانه را بدهید؛ خالی باشد رواج کاور خودکار می‌سازد.</p></div>
             {coverPreview ? <RuntimeImage src={coverPreview} alt="پیش‌نمایش کاور مقاله" width={1200} height={630} className="aspect-[1200/630] w-full object-cover" /> : <div className="grid aspect-[1200/630] place-items-center bg-violet-50 text-violet-300"><BookOpenText className="h-10 w-10" /></div>}
-            <div className="p-4"><input value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
+            <div className="p-4"><input disabled={Boolean(activeOperation) || (articleEditingLocked && !canPublish)} value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
             {articleEditingLocked && canPublish ? (
               <div className="px-4 pb-4">
                 <Button
@@ -634,6 +634,8 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
           </Card>
 
           <ArticleMediaLibrary
+            disabled={Boolean(activeOperation) || (articleEditingLocked && !canPublish)}
+            allowInline={!articleEditingLocked}
             onCover={url=>setDraft(old=>({...old,coverImage:url}))}
             onInline={(url,alt,caption)=>setDraft(old=>({...old,richDocument:{...old.richDocument,content:[...(old.richDocument.content??[]),{type:"image",attrs:{src:url,alt,title:caption}},{type:"paragraph"}]}}))}
           />
@@ -646,7 +648,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
               <p className="text-xs font-bold leading-6 text-slate-500">ویرایش متن مقاله‌های در حال بررسی یا منتشرشده همچنان محدود است. {canPublish ? "برای عوض‌کردن تصویر بدون توقف انتشار، از دکمه «ذخیره تصویر کاور» در بخش تصویر کاور استفاده کن." : "تغییر کاور مقاله منتشرشده به مجوز انتشار مقالات نیاز دارد."}</p>
               {(["draft","paused"].includes(article.status))?<Button className="w-full" type="button" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={Boolean(activeOperation)}>{activeOperation === "workflow" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}ارسال برای بررسی</Button>:null}
               {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" type="button" onClick={()=>void workflow("approve")} disabled={Boolean(activeOperation)}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" type="button" variant="secondary" onClick={()=>void workflow("reject")} disabled={Boolean(activeOperation)}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" type="button" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={Boolean(activeOperation)}>انصراف</Button></div>:null}
-              {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
+              {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} disabled={Boolean(activeOperation)} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
               {canPublish && ["approved","scheduled","paused"].includes(article.status)?<div className="flex gap-2">
                 <Button className="flex-1" type="button" onClick={()=>void workflow("publish")} disabled={Boolean(activeOperation)}>انتشار فوری</Button>
                 {["approved","scheduled"].includes(article.status)?<Button className="flex-1" type="button" variant="secondary" onClick={()=>void workflow("schedule")} disabled={Boolean(activeOperation)||!scheduleLocal}>زمان‌بندی</Button>:null}
