@@ -94,6 +94,7 @@ type ProductSavePayload = {
   reason?: unknown;
   publicReason?: unknown;
   resendCorrection?: unknown;
+  correctionMode?: unknown;
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
@@ -1115,6 +1116,14 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   }
   const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
+  const correctionRequested = payload.resendCorrection === true;
+  const correctionMode = str(payload.correctionMode) === "keep_published" ? "keep_published" : "pause_publication";
+  if (correctionRequested && !str(payload.publicReason)) {
+    return { ok: false as const, status: 400, error: "برای درخواست اصلاح، دلیل قابل نمایش را وارد کن." };
+  }
+  if (correctionRequested && correctionMode === "keep_published" && !["approved", "published"].includes(current.status)) {
+    return { ok: false as const, status: 409, error: "حفظ انتشار فقط برای محصولی ممکن است که هم‌اکنون منتشر شده باشد." };
+  }
   const currentMeta = asRecord(current.metadata);
   const requestedLaunch = readRequestedLaunchDate(currentMeta);
   if (
@@ -1132,7 +1141,9 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const requestedSlug = str(payload.slug) || current.slug;
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+  const status = correctionRequested
+    ? correctionMode === "keep_published" ? current.status : ReviewStatus.needs_edit
+    : normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
   if (current.status === ReviewStatus.draft && (["pending_review", "approved", "published", "paused"].includes(status)
     || payload.status === "approved" || payload.status === "published")) {
     return { ok: false as const, status: 409, error: "پیش‌نویس را پس از دریافت اجازهٔ مالک از صفحهٔ بررسی منتشر کن." };
@@ -1230,7 +1241,9 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: rejecting ? rejectionReason : str(payload.publicReason) || null,
-      force: payload.resendCorrection === true,
+      force: correctionRequested,
+      eventStatus: correctionRequested && correctionMode === "keep_published" ? "needs_edit" : undefined,
+      correctionMode: correctionRequested ? correctionMode : undefined,
       targetHref: rejecting ? `/me?view=products&product=${encodeURIComponent(slug)}` : `/me/products/${encodeURIComponent(slug)}`,
     });
     if (requestKey) await tx.adminRecord.create({
@@ -1238,7 +1251,13 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
         entity: "adminProductSaveRequests",
         recordId: requestKey,
         status: "completed",
-        data: { productId: current.id, createdOwnerId: owner?.userId ?? null },
+        data: {
+          productId: current.id,
+          createdOwnerId: owner?.userId ?? null,
+          correctionRequested,
+          correctionMode: correctionRequested ? correctionMode : null,
+          publicReason: correctionRequested ? str(payload.publicReason) : null,
+        },
       },
     });
     return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
@@ -1250,19 +1269,26 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     actionType: "product_update",
     targetId: current.id,
     before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId, ownerWorkspaceId: current.ownerWorkspaceId },
-    after: { slug, title, status, creatorId: ownership.creatorId, ownerWorkspaceId: ownership.ownerWorkspaceId, createdOwnerId: ownership.createdOwnerId, scheduledApprovalAt },
-    reason: str(payload.reason) || "ویرایش محصول از پنل ادمین",
+    after: {
+      slug, title, status, creatorId: ownership.creatorId, ownerWorkspaceId: ownership.ownerWorkspaceId,
+      createdOwnerId: ownership.createdOwnerId, scheduledApprovalAt,
+      ...(correctionRequested ? { correctionRequested: true, correctionMode, publicationPreserved: correctionMode === "keep_published" } : {}),
+    },
+    reason: correctionRequested
+      ? `درخواست اصلاح ${correctionMode === "keep_published" ? "بدون توقف انتشار" : "با توقف انتشار"}: ${str(payload.publicReason)}`
+      : str(payload.reason) || "ویرایش محصول از پنل ادمین",
   });
 
-  const correctionRequested = payload.resendCorrection === true;
   const correctionResent = correctionRequested && current.status === ReviewStatus.needs_edit;
   return {
     ok: true as const,
     message: correctionResent
       ? "درخواست اصلاح مجدد برای سازنده ارسال شد."
-      : correctionRequested
-        ? "درخواست اصلاح برای سازنده ارسال شد."
-        : "محصول ذخیره شد.",
+      : correctionRequested && correctionMode === "keep_published"
+        ? "درخواست اصلاح برای سازنده ارسال شد؛ محصول تا زمان اصلاح روی سایت باقی می‌ماند."
+        : correctionRequested
+          ? "درخواست اصلاح برای سازنده ارسال شد و محصول تا تأیید مجدد از انتشار خارج شد."
+          : "محصول ذخیره شد.",
     data: await getAdminProduct(current.id),
   };
 }
