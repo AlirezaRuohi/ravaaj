@@ -1,5 +1,7 @@
 "use client";
 
+import { onboardingHref } from "@/lib/onboarding/navigation";
+
 import { OtpVerificationLockMessage, useOtpVerificationLock } from "@/components/auth/OtpVerificationLock";
 import { applyOtpInput } from "@/components/auth/otp-input";
 import Image from "next/image";
@@ -478,7 +480,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ذخیره مشخصات با خطا روبه‌رو شد.");
       setStep("success");
-      window.setTimeout(() => (window.location.href = redirectTo), 900);
+      window.location.assign(onboardingHref(redirectTo));
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره مشخصات با خطا روبه‌رو شد.");
     } finally {

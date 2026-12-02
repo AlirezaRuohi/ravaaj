@@ -1,3 +1,4 @@
+import { ONBOARDING_PATH } from "@/lib/onboarding/navigation";
 import { NextResponse } from "next/server";
 import { OrganizationType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       user: { id: completed.user.id, phone: completed.user.phone, profileCompleted: completed.user.profileCompleted },
       activeWorkspaceId: completed.activeWorkspaceId,
-      redirectTo: "/me",
+      redirectTo: ONBOARDING_PATH,
       message: body.accountMode === "business"
         ? "پروفایل و فضای کاری مجموعه با موفقیت ساخته شد."
         : "مشخصاتت با موفقیت ذخیره شد.",

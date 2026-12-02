@@ -1,5 +1,133 @@
 {
   "paths": {
+    "/api/me/supplementary-profile": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "summary": "خواندن اطلاعات تکمیلی حساب",
+        "operationId": "getSupplementaryProfile",
+        "responses": {
+          "200": {
+            "description": "پاسخ‌های ذخیره‌شده و وضعیت فرم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "answers",
+                    "step",
+                    "completed"
+                  ],
+                  "properties": {
+                    "answers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "step": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "completed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "503": {
+            "description": "اطلاعات در دسترس نیست"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "summary": "ذخیرهٔ پیش‌نویس یا تکمیل فرم آشنایی",
+        "operationId": "saveSupplementaryProfile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answers",
+                  "step",
+                  "completed"
+                ],
+                "properties": {
+                  "answers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "completed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ‌ها ذخیره شدند"
+          },
+          "400": {
+            "description": "اطلاعات نامعتبر"
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "درخواست نامعتبر"
+          },
+          "409": {
+            "description": "فرم قبلاً تکمیل شده است"
+          },
+          "413": {
+            "description": "حجم درخواست بیش از حد مجاز"
+          },
+          "429": {
+            "description": "تعداد درخواست‌ها بیش از حد مجاز"
+          },
+          "503": {
+            "description": "ذخیره‌سازی در دسترس نیست"
+          }
+        }
+      }
+    },
     "/api/me/notification-settings": {
       "get": {
         "tags": [

@@ -5,8 +5,9 @@ import {
   normalizeLegacyNotificationSettingsParams,
 } from "@/lib/notifications/dashboard-settings-navigation";
 
-test("account settings keep only the three valid account tabs", () => {
+test("account settings keep only the four valid account tabs", () => {
   assert.equal(normalizeAccountSettingsTab("profile"), "profile");
+  assert.equal(normalizeAccountSettingsTab("supplementary"), "supplementary");
   assert.equal(normalizeAccountSettingsTab("security"), "security");
   assert.equal(normalizeAccountSettingsTab("activity"), "activity");
   assert.equal(normalizeAccountSettingsTab("notifications"), "profile");
