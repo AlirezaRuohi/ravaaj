@@ -1241,7 +1241,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: rejecting ? rejectionReason : str(payload.publicReason) || null,
-      force: correctionRequested,
+      force: payload.resendCorrection === true,
       eventStatus: correctionRequested && correctionMode === "keep_published" ? "needs_edit" : undefined,
       correctionMode: correctionRequested ? correctionMode : undefined,
       targetHref: rejecting ? `/me?view=products&product=${encodeURIComponent(slug)}` : `/me/products/${encodeURIComponent(slug)}`,
