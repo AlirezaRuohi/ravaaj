@@ -7,8 +7,8 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { ImagePlus, RefreshCw, Loader2 } from "lucide-react";
 
 type MediaRow={id:string;url:string;name:string;altText:string;caption:string};
-type Props={onCover:(url:string)=>void;onInline:(url:string,alt:string,caption:string)=>void};
-export function ArticleMediaLibrary({onCover,onInline}:Props){
+type Props={onCover:(url:string)=>void;onInline:(url:string,alt:string,caption:string)=>void;disabled?:boolean;allowInline?:boolean};
+export function ArticleMediaLibrary({onCover,onInline,disabled=false,allowInline=true}:Props){
   const fileInput=useRef<HTMLInputElement>(null);
   const [items,setItems]=useState<MediaRow[]>([]);
   const [loading,setLoading]=useState(true),[uploading,setUploading]=useState(false);
@@ -30,7 +30,7 @@ export function ArticleMediaLibrary({onCover,onInline}:Props){
   },[revision]);
   function upload(files:File[]){
     const file=files[0];
-    if(!file||uploading)return;
+    if(!file||uploading||disabled)return;
     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("فقط تصاویر JPG، PNG، WebP و GIF پشتیبانی می‌شوند.");return;}
     if(file.size>4*1024*1024){setError("حداکثر حجم تصویر ۴ مگابایت است.");return;}
     setUploading(true);setProgress(0);setError("");
@@ -59,16 +59,16 @@ export function ArticleMediaLibrary({onCover,onInline}:Props){
   return <div dir="rtl" className="space-y-4 rounded-2xl border border-violet-100 bg-white p-4">
     <div className="flex items-center justify-between gap-2">
       <div><h3 className="text-sm font-black text-slate-900">کتابخانه رسانه مقالات</h3><p className="mt-1 text-xs text-slate-500">بارگذاری تصویر، افزودن به محتوا یا انتخاب کاور</p></div>
-      <button type="button" onClick={()=>{setLoading(true);setRevision(x=>x+1);}} aria-label="به‌روزرسانی کتابخانه" className="rounded-lg p-2 text-violet-700 hover:bg-violet-50"><RefreshCw size={17}/></button>
+      <button type="button" disabled={disabled} onClick={()=>{setLoading(true);setRevision(x=>x+1);}} aria-label="به‌روزرسانی کتابخانه" className="rounded-lg p-2 text-violet-700 hover:bg-violet-50"><RefreshCw size={17}/></button>
     </div>
     <div className="grid gap-2 sm:grid-cols-2">
-      <label className="text-xs font-bold text-slate-700">متن جایگزین (ALT)<input className="admin-search-input mt-1" value={alt} maxLength={250} onChange={e=>setAlt(e.target.value)} placeholder="توضیح فارسی تصویر"/></label>
-      <label className="text-xs font-bold text-slate-700">توضیح تصویر<input className="admin-search-input mt-1" value={caption} maxLength={500} onChange={e=>setCaption(e.target.value)}/></label>
+      <label className="text-xs font-bold text-slate-700">متن جایگزین (ALT)<input className="admin-search-input mt-1" value={alt} disabled={disabled} maxLength={250} onChange={e=>setAlt(e.target.value)} placeholder="توضیح فارسی تصویر"/></label>
+      <label className="text-xs font-bold text-slate-700">توضیح تصویر<input className="admin-search-input mt-1" value={caption} disabled={disabled} maxLength={500} onChange={e=>setCaption(e.target.value)}/></label>
     </div>
-    <FileDropPasteArea ariaLabel="آپلود تصویر مقاله با کشیدن، رهاکردن یا انتخاب فایل" disabled={uploading} onFiles={upload} className="rounded-xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center">
+    <FileDropPasteArea ariaLabel="آپلود تصویر مقاله با کشیدن، رهاکردن یا انتخاب فایل" disabled={uploading||disabled} onFiles={upload} className="rounded-xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center">
       <ImagePlus className="mx-auto h-6 w-6 text-violet-700"/>
-      <button type="button" disabled={uploading} onClick={()=>fileInput.current?.click()} className="mt-2 rounded-lg px-3 py-2 text-xs font-black text-violet-700 hover:bg-violet-100">انتخاب تصویر یا کشیدن و رها کردن فایل</button>
-      <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" aria-label="انتخاب تصویر مقاله" disabled={uploading} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)upload([file]);event.currentTarget.value="";}}/>
+      <button type="button" disabled={uploading||disabled} onClick={()=>fileInput.current?.click()} className="mt-2 rounded-lg px-3 py-2 text-xs font-black text-violet-700 hover:bg-violet-100">انتخاب تصویر یا کشیدن و رها کردن فایل</button>
+      <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" aria-label="انتخاب تصویر مقاله" disabled={uploading||disabled} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)upload([file]);event.currentTarget.value="";}}/>
     </FileDropPasteArea>
     {uploading?<div className="text-xs font-bold text-violet-700"><Loader2 size={14} className="inline animate-spin"/> در حال آپلود: {progress.toLocaleString("fa-IR")}٪ <progress className="w-full" value={progress} max={100}/></div>:null}
     {error?<p role="alert" className="text-xs text-rose-700">{error}</p>:null}
@@ -78,8 +78,8 @@ export function ArticleMediaLibrary({onCover,onInline}:Props){
         <RuntimeImage src={item.url} alt={item.altText||item.name} className="aspect-square w-full object-cover" loading="lazy"/>
         <p title={item.name} className="truncate px-2 pt-2 text-[10px] text-slate-500">{item.name}</p>
         <div className="flex gap-1 p-2">
-          <button type="button" className="flex-1 rounded-md bg-violet-50 p-2 text-[10px] font-black text-violet-700" onClick={()=>onCover(item.url)}>کاور</button>
-          <button type="button" className="flex-1 rounded-md bg-violet-700 p-2 text-[10px] font-black text-white" onClick={()=>onInline(item.url,alt||item.altText,caption||item.caption)}>درج در متن</button>
+          <button type="button" disabled={disabled} className="flex-1 rounded-md bg-violet-50 p-2 text-[10px] font-black text-violet-700 disabled:opacity-50" onClick={()=>onCover(item.url)}>کاور</button>
+          <button type="button" disabled={disabled||!allowInline} className="flex-1 rounded-md bg-violet-700 p-2 text-[10px] font-black text-white disabled:opacity-50" onClick={()=>onInline(item.url,alt||item.altText,caption||item.caption)}>درج در متن</button>
         </div>
       </div>)}
     </div>
