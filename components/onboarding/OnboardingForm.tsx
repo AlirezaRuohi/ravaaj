@@ -6,16 +6,18 @@ import { useEffect, useRef } from "react";
 import type { OnboardingState } from "@/lib/onboarding/answers";
 import { mountOnboarding } from "./form-controller";
 
-export function OnboardingForm({ initial, destination }: {
+export function OnboardingForm({ initial, destination, onComplete, onCancelEdit }: {
   initial: OnboardingState;
   destination: string | null;
+  onComplete?: (state: OnboardingState) => void;
+  onCancelEdit?: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const form = formRef.current;
-    if (form) return mountOnboarding(form, initial, destination);
-  }, [initial, destination]);
+    if (form) return mountOnboarding(form, initial, destination, { onComplete, onCancelEdit });
+  }, [initial, destination, onComplete, onCancelEdit]);
 
   return (
     <form id="onboarding" className="form-card" noValidate ref={formRef}>
@@ -202,16 +204,16 @@ export function OnboardingForm({ initial, destination }: {
         </div>
       </div>
 
-      <div className="step-content result" data-view="done" hidden>
-        <Image unoptimized className="result-art" src="/onboarding/welcome-door.webp" alt="" width="360" height="240" />
-        <h1 tabIndex={-1} data-heading id="result-title">به رواج خوش آمدید</h1>
-        <p className="lead" id="result-detail">از آشنایی با شما خوشحالیم. اینجا می‌توانید محصولات تازه را کشف کنید، نیازهایتان را مطرح کنید یا در رشد یک محصول همراه شوید.</p>
-        <div className="result-actions">
-          {destination
-            ? <a href={destination} className="button primary">ادامه به رواج</a>
-            : <button type="button" id="onboarding-edit" className="button back">ویرایش اطلاعات تکمیلی</button>}
+      {destination && (
+        <div className="step-content result" data-view="done" hidden>
+          <Image unoptimized className="result-art" src="/onboarding/welcome-door.webp" alt="" width="360" height="240" />
+          <h1 tabIndex={-1} data-heading>به رواج خوش آمدید</h1>
+          <p className="lead">از آشنایی با شما خوشحالیم. اینجا می‌توانید محصولات تازه را کشف کنید، نیازهایتان را مطرح کنید یا در رشد یک محصول همراه شوید.</p>
+          <div className="result-actions">
+            <a href={destination} className="button primary">ادامه به رواج</a>
+          </div>
         </div>
-      </div>
+      )}
 
       <p className="form-feedback" id="onboarding-feedback" role="alert" hidden></p>
       <div className="form-actions" id="form-actions">

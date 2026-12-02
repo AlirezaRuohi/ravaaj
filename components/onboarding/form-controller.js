@@ -1,7 +1,7 @@
-import { normalizeFieldName } from "@/lib/onboarding/answers";
+import { normalizeFieldName, parseOnboarding } from "@/lib/onboarding/answers";
 import { SUPPLEMENTARY_PROFILE_API } from "@/lib/onboarding/navigation";
 
-export function mountOnboarding(form, initial, destination) {
+export function mountOnboarding(form, initial, destination, { onComplete, onCancelEdit }) {
   const views = [...form.querySelectorAll("[data-view]")];
   const navigation = [...form.querySelectorAll("[data-step]")];
   const actions = form.querySelector("#form-actions");
@@ -68,7 +68,7 @@ export function mountOnboarding(form, initial, destination) {
     if (exitWithoutSaving) exitWithoutSaving.hidden = true;
     if (view !== "done") {
       step = view;
-      next.textContent = view === 2 ? "پایان فرم" : "ادامه";
+      next.textContent = view === 2 ? (initial.completed ? "ذخیرهٔ تغییرات" : "پایان فرم") : "ادامه";
       previous.hidden = view === 0;
     }
     for (const panel of views) {
@@ -84,10 +84,6 @@ export function mountOnboarding(form, initial, destination) {
     progress.hidden = view === "done";
     skip.textContent = completed ? "انصراف" : "بعداً تکمیل می‌کنم";
     if (view === 1) updateSuggestedRoles();
-    if (view === "done" && !destination) {
-      form.querySelector("#result-title").textContent = "اطلاعات تکمیلی شما ثبت شد";
-      form.querySelector("#result-detail").textContent = "هر زمان خواستید می‌توانید پاسخ‌های خود را ویرایش کنید.";
-    }
     if (focusHeading) {
       const heading = views.find(panel => !panel.hidden).querySelector("[data-heading]");
       heading.focus({ preventScroll: true });
@@ -368,7 +364,11 @@ export function mountOnboarding(form, initial, destination) {
         const data = await response.json().catch(() => null);
         throw new Error(data?.message || "ذخیره اطلاعات ممکن نشد.");
       }
-      if (submit) completed = true;
+      if (submit) {
+        completed = true;
+        const saved = onComplete && parseOnboarding(payload);
+        if (saved) onComplete(saved);
+      }
       return true;
     } catch (error) {
       if (!signal.aborted) {
@@ -394,14 +394,14 @@ export function mountOnboarding(form, initial, destination) {
     const target = Math.min(2, step + 1);
     if (!(await persist(target, step === 2)) || signal.aborted) return;
     finished.add(step);
-    show(step === 2 ? "done" : target);
+    if (step !== 2 || !onComplete) show(step === 2 ? "done" : target);
   }
 
   async function skipForNow() {
     if (await persist(step, false, true)) {
       if (signal.aborted) return;
       if (destination) window.location.assign(destination);
-      else if (completed) show("done");
+      else if (completed) onCancelEdit?.();
       else showError("پاسخ‌ها به‌صورت پیش‌نویس ذخیره شد.");
     }
   }
@@ -439,9 +439,6 @@ export function mountOnboarding(form, initial, destination) {
   });
   listen(previous, "click", () => show(step - 1));
   listen(skip, "click", skipForNow);
-  listen(form.querySelector("#onboarding-edit"), "click", () => {
-    show(0);
-  });
 
   for (const input of form.querySelectorAll("input[name]")) {
     const values = initial.answers[input.name] ?? [];
@@ -459,7 +456,7 @@ export function mountOnboarding(form, initial, destination) {
 
   setRoleDetails();
   updateFields();
-  show(initial.completed ? "done" : initial.step, false);
+  show(initial.completed ? 0 : initial.step, initial.completed);
   return () => {
     listeners.abort();
     if (roleDialog.open) roleDialog.close();

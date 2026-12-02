@@ -277,7 +277,10 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const [organizationWebsite, setOrganizationWebsite] = useState("");
   const [organizationIndustry, setOrganizationIndustry] = useState("");
   const [referralCode, setReferralCode] = useState(initialReferralCode);
-  const [loading, setLoading] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"request-code" | "verify-code" | "profile" | null>(null);
+  const loading = pendingAction !== null;
+  const requestingCode = pendingAction === "request-code";
+  const verifyingCode = pendingAction === "verify-code";
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const [redirectTo] = useState(initialRedirectTarget);
@@ -314,7 +317,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const { lockedFor, acceptLock } = useOtpVerificationLock(normalizedIdentifier);
 
   async function requestOtp() {
-    if (lockedFor > 0 || requestOtpInFlightRef.current) return;
+    if (lockedFor > 0 || requestOtpInFlightRef.current || verifyInFlightRef.current ||
+        (step === "verify" && resendIn > 0)) return;
 
     const valid = mode === "email" ? validateEmail(email) : validatePhone(phone);
     if (!valid.ok) {
@@ -323,7 +327,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
     }
     const identifier = "email" in valid ? valid.email : valid.phone;
     requestOtpInFlightRef.current = true;
-    setLoading(true);
+    setPendingAction("request-code");
     setError("");
     try {
       const res = await fetch("/api/auth/request-otp", {
@@ -364,7 +368,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
       requestOtpInFlightRef.current = false;
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
@@ -388,14 +392,14 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   async function verify() {
-    if (lockedFor > 0 || verifyInFlightRef.current) return;
+    if (lockedFor > 0 || verifyInFlightRef.current || requestOtpInFlightRef.current) return;
     const value = code.join("");
     if (value.length !== OTP_LENGTH) {
       setError("کد ۵ رقمی را کامل وارد کن.");
       return;
     }
     verifyInFlightRef.current = true;
-    setLoading(true);
+    setPendingAction("verify-code");
     setError("");
     try {
       const res = await fetch("/api/auth/verify-otp", {
@@ -444,7 +448,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
       verifyInFlightRef.current = false;
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
@@ -455,7 +459,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       return;
     }
 
-    setLoading(true);
+    setPendingAction("profile");
     setError("");
     try {
       const res = await fetch("/api/auth/complete-profile", {
@@ -484,7 +488,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره مشخصات با خطا روبه‌رو شد.");
     } finally {
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
@@ -536,7 +540,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 )}
 
-                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading || lockedFor > 0} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" dir="ltr" onClick={requestOtp} aria-busy={requestingCode} disabled={loading || lockedFor > 0} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
                 <Link href="/auth/password" className="ravaj-back-link ravaj-back-link--violet mx-auto mt-5"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
@@ -582,15 +586,15 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   ))}
                 </div>
 
-                <button type="button" dir="ltr" onClick={verify} disabled={loading || lockedFor > 0} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
+                <button type="button" dir="ltr" onClick={verify} aria-busy={verifyingCode} disabled={loading || lockedFor > 0} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                  {verifyingCode ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="ravaj-back-link">
+                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} disabled={loading} className="ravaj-back-link disabled:cursor-not-allowed disabled:opacity-60">
                     {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                   </button>
-                  <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0 || lockedFor > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">
-                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                  <button type="button" onClick={requestOtp} aria-busy={requestingCode} disabled={loading || resendIn > 0 || lockedFor > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">
+                    <RefreshCw className={`h-4 w-4 ${requestingCode ? "motion-safe:animate-spin" : ""}`} />
                     {resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه` : "ارسال دوباره کد"}
                   </button>
                 </div>

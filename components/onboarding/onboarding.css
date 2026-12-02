@@ -246,5 +246,7 @@
 .ravaaj-onboarding { color:var(--ink);isolation:isolate }
 :where(.ravaaj-onboarding) .form-feedback { margin-block-start:12px;color:#642980;font-size:.875rem }
 :where(.ravaaj-onboarding) .result-actions { margin-block-start:18px;display:flex;justify-content:center }
+:where(.ravaaj-onboarding) .completed-card { flex-direction:row;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap }
+:where(.ravaaj-onboarding) .completed-card h2 { font-size:1.125rem;font-weight:700 }
 :where(.ravaaj-onboarding) a.button { display:inline-flex;align-items:center;justify-content:center;text-decoration:none }
 :where(.ravaaj-onboarding) button:disabled { opacity:.6;cursor:wait }
