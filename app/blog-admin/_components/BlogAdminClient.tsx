@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BookOpenText,
   ExternalLink,
@@ -374,13 +374,12 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [article, setArticle] = useState<AdminBlogArticle | null>(null);
   const [loading, setLoading] = useState(!isNew);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [activeOperation, setActiveOperation] = useState<"save" | "cover" | "workflow" | "archive" | null>(null);
+  const operationLock = useRef(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [draftReady, setDraftReady] = useState(false);
   const [localSavedAt, setLocalSavedAt] = useState("");
-  const [workflowing, setWorkflowing] = useState<ArticleAction | null>(null);
   const [scheduleLocal, setScheduleLocal] = useState("");
   const storageKey = `ravaaj:article-editor:${id || "new"}`;
 
@@ -433,19 +432,34 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
   }, [loading, storageKey, article]);
 
   useEffect(() => {
-    if(!draftReady || loading || saving) return;
+    if(!draftReady || loading || activeOperation) return;
     const timer=window.setTimeout(()=>{
       try{window.localStorage.setItem(storageKey,JSON.stringify({savedAt:Date.now(),draft}));setLocalSavedAt("پیش‌نویس موقت در این مرورگر نگهداری شد.");}catch{/* Storage quota or private mode: explicit server save stays available. */}
     },1100);
     return ()=>window.clearTimeout(timer);
-  },[draft,draftReady,loading,saving,storageKey]);
+  },[draft,draftReady,loading,activeOperation,storageKey]);
 
   const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
   const articleEditingLocked = Boolean(article && ["in_review", "approved", "scheduled", "published"].includes(article.status));
   const coverChanged = Boolean(article && draft.coverImage.trim() !== article.coverImage.trim());
+  const hasUnsavedChanges = Boolean(
+    article && JSON.stringify(cleanDraft(draft)) !== JSON.stringify(cleanDraft(articleToDraft(article))),
+  );
+
+  function beginOperation(operation: "save" | "cover" | "workflow" | "archive") {
+    if (operationLock.current) return false;
+    operationLock.current = true;
+    setActiveOperation(operation);
+    return true;
+  }
+
+  function endOperation() {
+    operationLock.current = false;
+    setActiveOperation(null);
+  }
 
   async function save() {
-    setSaving(true);
+    if (!beginOperation("save")) return;
     setError("");
     setMessage("");
     try {
@@ -468,13 +482,12 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "ذخیره مقاله انجام نشد.");
     } finally {
-      setSaving(false);
+      endOperation();
     }
   }
 
   async function saveCover() {
-    if (!article || !id || !coverChanged || saving || deleting || workflowing) return;
-    setSaving(true);
+    if (!article || !id || !coverChanged || activeOperation || !beginOperation("cover")) return;
     setError("");
     setMessage("");
     try {
@@ -495,14 +508,19 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
     } catch (error) {
       setError(error instanceof Error ? error.message : "ذخیره تصویر کاور انجام نشد.");
     } finally {
-      setSaving(false);
+      endOperation();
     }
   }
 
   async function workflow(action:ArticleAction) {
-    if(!article||!id||saving||workflowing)return;
-    if(!window.confirm("وضعیت مقاله تغییر می‌کند. تغییرات متن را ابتدا ذخیره کرده‌اید؟"))return;
-    setWorkflowing(action);setError("");setMessage("");
+    if(!article||!id||activeOperation)return;
+    if (hasUnsavedChanges) {
+      setError("تغییرات ذخیره‌نشده دارید. ابتدا «ذخیره تغییرات» را بزنید و پس از موفقیت، مقاله را ارسال کنید.");
+      return;
+    }
+    if(!window.confirm("مقاله با محتوای ذخیره‌شده فعلی برای این مرحله ارسال شود؟"))return;
+    if (!beginOperation("workflow")) return;
+    setError("");setMessage("");
     try {
       const scheduledAt=action==="schedule" && scheduleLocal ? new Date(scheduleLocal).toISOString() : undefined;
       const reason=action==="reject" ? window.prompt("دلیل بازگشت مقاله برای اصلاح:","") ?? "" : "";
@@ -514,13 +532,23 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
       const saved=data.data as AdminBlogArticle;
       setArticle(saved);setDraft(articleToDraft(saved));setMessage(String(data.message??"وضعیت مقاله تغییر کرد."));router.refresh();
     }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت انجام نشد.");}
-    finally{setWorkflowing(null);}
+    finally{endOperation();}
   }
 
   async function remove() {
-    if (!id || !window.confirm("این مقاله از نمایش عمومی خارج و به بایگانی قابل بازیابی منتقل شود؟")) return;
-    setDeleting(true);
-    setError("");
+    if (!id || !article || activeOperation) return;
+    if (!window.confirm("این مقاله از نمایش عمومی خارج و به بایگانی قابل بازیابی منتقل شود؟")) return;
+    const confirmation = window.prompt(
+      `برای تأیید، عنوان مقاله «${article.title}» را عیناً وارد کنید:`,
+      "",
+    );
+    if (confirmation === null) return;
+    if (confirmation.trim() !== article.title.trim()) {
+      setError("عنوان واردشده با عنوان مقاله مطابقت ندارد؛ مقاله به بایگانی منتقل نشد.");
+      return;
+    }
+    if (!beginOperation("archive")) return;
+    setError("");setMessage("");
     try {
       const response = await fetch(`/api/admin/blog/${encodeURIComponent(id)}`, { method: "DELETE" });
       const body = await response.json();
@@ -530,7 +558,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "حذف مقاله انجام نشد.");
     } finally {
-      setDeleting(false);
+      endOperation();
     }
   }
 
@@ -592,9 +620,10 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
                 <Button
                   className="w-full"
                   onClick={saveCover}
-                  disabled={!coverChanged || saving || deleting || Boolean(workflowing)}
+                  type="button"
+                  disabled={!coverChanged || Boolean(activeOperation)}
                 >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {activeOperation === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   ذخیره تصویر کاور
                 </Button>
                 <p className="mt-2 text-xs font-bold leading-6 text-slate-500">
@@ -612,23 +641,48 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             <h2 className="text-sm font-black text-slate-900">انتشار و بررسی</h2>
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
-            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || articleEditingLocked} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            <Button className="mt-4 w-full" type="button" onClick={save} disabled={Boolean(activeOperation) || articleEditingLocked}>{activeOperation === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
               <p className="text-xs font-bold leading-6 text-slate-500">ویرایش متن مقاله‌های در حال بررسی یا منتشرشده همچنان محدود است. {canPublish ? "برای عوض‌کردن تصویر بدون توقف انتشار، از دکمه «ذخیره تصویر کاور» در بخش تصویر کاور استفاده کن." : "تغییر کاور مقاله منتشرشده به مجوز انتشار مقالات نیاز دارد."}</p>
-              {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}
-              {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" onClick={()=>void workflow("approve")} disabled={!!workflowing}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("reject")} disabled={!!workflowing}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>انصراف</Button></div>:null}
+              {(["draft","paused"].includes(article.status))?<Button className="w-full" type="button" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={Boolean(activeOperation)}>{activeOperation === "workflow" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}ارسال برای بررسی</Button>:null}
+              {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" type="button" onClick={()=>void workflow("approve")} disabled={Boolean(activeOperation)}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" type="button" variant="secondary" onClick={()=>void workflow("reject")} disabled={Boolean(activeOperation)}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" type="button" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={Boolean(activeOperation)}>انصراف</Button></div>:null}
               {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
               {canPublish && ["approved","scheduled","paused"].includes(article.status)?<div className="flex gap-2">
-                <Button className="flex-1" onClick={()=>void workflow("publish")} disabled={!!workflowing}>انتشار فوری</Button>
-                {["approved","scheduled"].includes(article.status)?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("schedule")} disabled={!!workflowing||!scheduleLocal}>زمان‌بندی</Button>:null}
+                <Button className="flex-1" type="button" onClick={()=>void workflow("publish")} disabled={Boolean(activeOperation)}>انتشار فوری</Button>
+                {["approved","scheduled"].includes(article.status)?<Button className="flex-1" type="button" variant="secondary" onClick={()=>void workflow("schedule")} disabled={Boolean(activeOperation)||!scheduleLocal}>زمان‌بندی</Button>:null}
               </div>:null}
-              {["approved","scheduled"].includes(article.status)?<Button className="w-full" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>بازگرداندن به پیش‌نویس</Button>:null}
-              {canPublish && ["published","scheduled"].includes(article.status)?<Button className="w-full" variant="secondary" onClick={()=>void workflow("pause")} disabled={!!workflowing}>توقف نمایش عمومی</Button>:null}
+              {["approved","scheduled"].includes(article.status)?<Button className="w-full" type="button" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={Boolean(activeOperation)}>بازگرداندن به پیش‌نویس</Button>:null}
+              {canPublish && ["published","scheduled"].includes(article.status)?<Button className="w-full" type="button" variant="secondary" onClick={()=>void workflow("pause")} disabled={Boolean(activeOperation)}>توقف نمایش عمومی</Button>:null}
             </div>:null}
-            {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
             {localSavedAt ? <p role="status" className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-500">{localSavedAt}<br/>انتشار و ذخیره در سایت فقط با دکمه بالا انجام می‌شود.</p>:null}
             <Link href={basePath} className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
           </Card>
+          {!isNew ? (
+            <Card className="border border-rose-200 bg-rose-50/50 p-4">
+              <div className="flex items-start gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700">
+                  <Trash2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-black text-rose-900">منطقه خطر</h2>
+                  <p className="mt-1 text-xs font-bold leading-6 text-rose-800">
+                    انتقال مقاله به بایگانی، آن را از نمایش عمومی خارج می‌کند. این عملیات از بخش بایگانی قابل بازیابی است.
+                    برای جلوگیری از حذف تصادفی، باید عنوان مقاله را نیز تأیید کنید.
+                  </p>
+                  <Button
+                    className="mt-3 w-full"
+                    type="button"
+                    variant="danger"
+                    onClick={remove}
+                    disabled={Boolean(activeOperation)}
+                  >
+                    {activeOperation === "archive" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    انتقال به بایگانی
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ) : null}
         </div>
       </div>
     </>
