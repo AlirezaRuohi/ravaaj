@@ -25,6 +25,7 @@ type ProductEditApiItem = {
   category?: string | null;
   stage?: string | null;
   status?: string;
+  updatedAt?: string;
   rejectionReason?: string;
   needsEditNote?: string;
   tags?: unknown;
@@ -223,7 +224,11 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
       setLoading(true);
       setError("");
     });
-    fetch("/api/me/products", { credentials: "include" })
+    const source = new URLSearchParams(window.location.search);
+    const query = new URLSearchParams({ slug: decodedSlug });
+    const workspaceId = source.get("workspaceId");
+    if (workspaceId) query.set("workspaceId", workspaceId);
+    fetch("/api/me/products?" + query, { credentials: "include" })
       .then((res) => res.json() as Promise<ProductEditApiResponse>)
       .then((data) => {
         if (!active) return;
@@ -324,6 +329,9 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
       <ProductSubmitForm
         mode="edit"
         editingDraft={product.status === "draft"}
+        editingCorrection={product.status === "needs_edit"}
+        initialVersion={product.updatedAt}
+        correctionNote={product.needsEditNote}
         productSlug={product.slug}
         initialData={mapProductToInitialData(product)}
         backHref="/me?view=products"

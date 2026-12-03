@@ -23,7 +23,7 @@ import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
-import { kickNotificationDispatch, persistContentSubmittedEvents, persistContentEditSubmittedEvent } from "@/lib/notifications/business-events";
+import { kickNotificationDispatch, nextReviewRound, persistContentSubmittedEvents, persistContentEditSubmittedEvent } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
@@ -1252,6 +1252,13 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
           allowSupport: input.allowSupport ?? false,
         },
         publishMode: input.publishMode || "review",
+        ...(options.status === ReviewStatus.draft ? {
+          firstSavedAsDraftAt: new Date().toISOString(),
+          draftPublicationBlockers: validateProductSubmission(
+            { ...input, publishMode: "review" },
+            { requirePublicationFields: true },
+          ).map(({ field }) => field),
+        } : {}),
         scheduledAt: input.scheduledAt || "",
         needSlug: needSlug || "",
         publicationConsent: input.acceptedTerms === true
@@ -1289,14 +1296,18 @@ export async function dbUpdateProduct(
   slug: string,
   userId: string,
   fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; kind?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
-  options?: { bypassReview?: boolean; draftMutation?: { workspaceId: string; allowLegacy: boolean; receipt?: SubmissionReceipt } },
+  options?: { bypassReview?: boolean; expectedUpdatedAt?: string; editReceipt?: SubmissionReceipt; draftMutation?: { workspaceId: string; allowLegacy: boolean; receipt?: SubmissionReceipt } },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, updatedAt: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
   if (isOwnerProductLocked(p.status)) return { ok: false as const, status: 409, error: "این محصول رد شده است و برای مالک فقط امکان حذف آن وجود دارد." };
 
-  if (fields.publishMode === "draft" && p.status !== ReviewStatus.draft && !options?.bypassReview) {
+  const privatelyEditable = p.status === ReviewStatus.draft || p.status === ReviewStatus.needs_edit;
+  if (options?.expectedUpdatedAt && (!privatelyEditable || new Date(options.expectedUpdatedAt).getTime() !== p.updatedAt.getTime())) {
+    return { ok: false as const, status: 409, error: "نسخهٔ محصول تغییر کرده است. نسخهٔ فعلی را دوباره باز کن." };
+  }
+  if (fields.publishMode === "draft" && !privatelyEditable && !options?.bypassReview) {
     return { ok: false as const, status: 409, error: "وضعیت محصول تغییر کرده است. صفحه را دوباره باز کن." };
   }
 
@@ -1305,8 +1316,8 @@ export async function dbUpdateProduct(
     if (p.ownerWorkspaceId !== workspaceId && !(allowLegacy && !p.ownerWorkspaceId && p.creatorId === userId)) {
       return { ok: false as const, status: 403, error: "پیش‌نویس به هویت دیگری تعلق دارد." };
     }
-    if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
-      return { ok: false as const, status: 409, error: "برای تغییر محصول منتشرشده از فرم ویرایش استفاده کن." };
+    if (p.status !== ReviewStatus.draft) {
+      return { ok: false as const, status: 409, error: "وضعیت پیش‌نویس تغییر کرده است. از «محصولات من» ادامه بده." };
     }
   }
 
@@ -1346,10 +1357,23 @@ export async function dbUpdateProduct(
   if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
   if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as Prisma.InputJsonValue; meta.tags = data.tags; }
   if (typeof fields.publishMode === "string") {
-    meta.publishMode = fields.publishMode;
-    if (fields.publishMode === "draft") data.status = ReviewStatus.draft;
+    if (fields.publishMode !== "draft" || p.status !== ReviewStatus.needs_edit) meta.publishMode = fields.publishMode;
+    if (fields.publishMode === "draft") {
+      data.status = p.status === ReviewStatus.needs_edit ? ReviewStatus.needs_edit : ReviewStatus.draft;
+      // Record only validator field codes from full wizard saves, not field contents.
+      if (p.status === ReviewStatus.draft && typeof fields.acceptedTerms === "boolean" && typeof fields.name === "string") {
+        meta.draftPublicationBlockers = validateProductSubmission(
+          { ...fields, publishMode: "review" },
+          { requirePublicationFields: true },
+        ).map(({ field }) => field);
+      }
+    }
     if (fields.publishMode === "review" || fields.publishMode === "scheduled") {
       data.status = ReviewStatus.pending_review;
+      if (p.status === ReviewStatus.draft) {
+        meta.submittedFromDraftAt = new Date().toISOString();
+        delete meta.draftPublicationBlockers;
+      }
       if (fields.acceptedTerms === true) {
         meta.publicationConsent = { version: PRODUCT_PUBLICATION_TERMS_VERSION, acceptedAt: new Date().toISOString() };
       }
@@ -1633,45 +1657,58 @@ export async function dbUpdateProduct(
   }
 
   const productData = { ...data, metadata: meta as Prisma.InputJsonValue };
-  const draftReceipt = options?.draftMutation?.receipt;
-  const submittingDraft = p.status === ReviewStatus.draft && data.status === ReviewStatus.pending_review;
-  if (p.status === ReviewStatus.draft) {
+  const draftReceipt = options?.editReceipt ?? options?.draftMutation?.receipt;
+  const submittingForReview = privatelyEditable && data.status === ReviewStatus.pending_review;
+  let updatedAt: string | undefined;
+  if (privatelyEditable) {
+    const version = new Date(Math.max(Date.now(), p.updatedAt.getTime() + 1));
     await prisma.$transaction(async (tx) => {
-      if (draftReceipt) await tx.productDraftMutationReceipt.create({ data: { ...draftReceipt, productId: p.id } });
+      if (draftReceipt) await tx.productDraftMutationReceipt.create({
+        data: { ...draftReceipt, productId: p.id, createdAt: version },
+      });
       const updated = await tx.product.updateMany({
         where: { id: p.id, status: p.status, updatedAt: p.updatedAt, ownerWorkspaceId: p.ownerWorkspaceId },
-        data: productData,
+        data: { ...productData, updatedAt: version },
       });
-      if (!updated.count) throw new PublicRequestError("پیش‌نویس هم‌زمان تغییر کرده است. صفحه را دوباره باز کن.", "PRODUCT_DRAFT_CHANGED", 409);
-      if (submittingDraft) {
+      if (!updated.count) throw new PublicRequestError("محصول هم‌زمان تغییر کرده است. نسخهٔ فعلی را دوباره باز کن.", "PRODUCT_DRAFT_CHANGED", 409);
+      if (submittingForReview) {
+        const resubmitted = p.status === ReviewStatus.needs_edit;
+        const reviewRound = resubmitted ? Math.max(
+          await nextReviewRound(tx, "product", p.id),
+          1 + await tx.notificationEvent.count({ where: { entityType: "product", entityId: p.id, type: "admin.content.product.submitted" } }),
+        ) : 1;
         await persistContentSubmittedEvents(tx, {
+          resubmitted,
+          reviewRound,
           kind: "product",
           entityId: p.id,
           entitySlug: slug,
           title: typeof data.title === "string" ? data.title : p.title,
-          ownerUserId: p.creatorId,
+          ownerUserId: p.creatorId ?? userId,
           submittedByUserId: userId,
           targetHref: "/me/products/" + encodeURIComponent(slug),
           adminTargetHref: "/admin/products/" + encodeURIComponent(p.id),
         });
       }
     });
-  } else if (draftReceipt) {
-    await prisma.$transaction([
-      prisma.productDraftMutationReceipt.create({ data: { ...draftReceipt, productId: p.id } }),
-      prisma.product.update({ where: { id: p.id, status: p.status, ownerWorkspaceId: p.ownerWorkspaceId }, data: productData }),
-    ]);
+    updatedAt = version.toISOString();
   } else {
     await prisma.product.update({ where: { slug }, data: productData });
   }
-  await reassignUserManagedMediaOwnerFromValue({
-    value: fields,
-    userId,
-    ownerType: "product",
-    ownerId: p.id,
-  });
-  if (submittingDraft) await kickNotificationDispatch();
-  return { ok: true as const, pendingReview: false as const };
+  // The user-facing write is committed; media attribution may safely retry
+  // on a later edit. It must not turn a successful write into a false error.
+  try {
+    await reassignUserManagedMediaOwnerFromValue({
+      value: fields,
+      userId,
+      ownerType: "product",
+      ownerId: p.id,
+    });
+  } catch {
+    console.warn("Product saved; managed-media reassignment incomplete");
+  }
+  if (submittingForReview) await kickNotificationDispatch();
+  return { ok: true as const, pendingReview: false as const, updatedAt };
 }
 
 export async function dbApplyApprovedProductEdit(input: {
