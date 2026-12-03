@@ -883,6 +883,7 @@ function DashboardTopbar({
                     <button
                       type="button"
                       onClick={() => void markAllNotificationsRead()}
+                      aria-label="علامت‌گذاری همه اعلان‌ها به‌عنوان خوانده‌شده"
                       disabled={notificationMarkAllBusy || notificationBusyId !== null || unread === 0}
                       className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 text-[11px] font-black text-violet-700 transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
