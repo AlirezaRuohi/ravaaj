@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { afterEach, beforeEach, test } from "node:test";
 import { listPendingManagedUploads, uploadManagedMedia } from "./client-upload";
 
@@ -135,12 +137,34 @@ test("polling a retryable recovery error exits without deleting the pending uplo
   assert.equal(listPendingManagedUploads()[0]?.sessionId, sessionId);
 });
 
-test("a discarded Blob SDK error is reported as a concurrent limit only when the account is at capacity", async () => {
+test("a discarded Blob SDK error is reported as a concurrent limit only when the account is at capacity", async (t) => {
   const form = pendingForm();
   storage.delete(storageKey);
+
+  // In Node the Blob SDK uses Undici directly, not globalThis.fetch.
+  // Serve a real local presign response and assert the SDK reached it.
+  const presign: Array<{ method?: string; url?: string }> = [];
+  const server = createServer((request, response) => {
+    presign.push({ method: request.method, url: request.url });
+    request.resume();
+    response.writeHead(429, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "open_upload_limit" }));
+  });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: { href: `http://127.0.0.1:${address.port}/products/new` },
+  });
+
   const open = { atCapacity: true, uploads: [{ sessionId, fileName: "earlier.png" }] };
   respond = async (url) => {
-    if (url.endsWith("/api/upload/client")) return Response.json({ code: "open_upload_limit" }, { status: 429 });
     assert.equal(url, "/api/upload/open");
     return Response.json(open);
   };
@@ -148,4 +172,12 @@ test("a discarded Blob SDK error is reported as a concurrent limit only when the
   assert.equal(response.status, 429);
   assert.deepEqual((await response.json()).openUploads, open);
   assert.deepEqual(listPendingManagedUploads(), []);
+  assert.deepEqual(presign, [{ method: "POST", url: "/api/upload/client" }]);
+
+  // The presign error alone is not proof that concurrent quota is exhausted.
+  open.atCapacity = false;
+  const retry = await uploadManagedMedia(form);
+  assert.equal(retry.status, 503);
+  assert.equal((await retry.json()).retryable, true);
+  assert.equal(listPendingManagedUploads().length, 1);
 });
