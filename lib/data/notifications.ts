@@ -289,7 +289,7 @@ export async function dbReadUserDeliveryObservations(
   }
   if (!byNotificationId.size) return byDeliveryId;
   const receiptIds = [...byNotificationId.keys()].flatMap((id) =>
-    [MARKED_READ, DETAIL_OPENED, ACTION_CLICKED].map((eventType) => notificationObservationId(eventType, id)),
+    ([MARKED_READ, DETAIL_OPENED, ACTION_CLICKED] as const).map((eventType) => notificationObservationId(eventType, id)),
   );
   const observations = await prisma.analyticsEvent.findMany({
     where: {
