@@ -1856,6 +1856,14 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       if (!response.ok) {
         throw new Error(typeof data.message === "string" ? data.message : "تغییر وضعیت آپلود انجام نشد.");
       }
+      if (action === "resume" && response.status === 202) {
+        showDashboardToast({
+          type: "info",
+          title: "پردازش آپلود هنوز ادامه دارد",
+          description: typeof data.message === "string" ? data.message : "می‌توانی بعداً دوباره وضعیت فایل را بررسی کنی.",
+        });
+        return;
+      }
       if (field) {
         if (typeof data.url !== "string") {
           throw new Error("نشانی فایل تکمیل‌شده دریافت نشد.");
