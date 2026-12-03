@@ -1,4 +1,4 @@
-import { del, list } from "@vercel/blob";
+import { BlobNotFoundError, del, list } from "@vercel/blob";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { reconcileExpiredUploadSession } from "@/lib/media/open-uploads";
@@ -139,6 +139,7 @@ export async function sweepIncomingMedia(options: {
             releasedSessions += 1;
           }
         } catch (error) {
+          deleteFailures += 1;
           console.warn("Incoming sweep could not verify the expired upload", error);
         }
         continue;
@@ -149,8 +150,7 @@ export async function sweepIncomingMedia(options: {
         await del(session.pathname, { ...privateBlobOptions });
         deletedOrAbsent = true;
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (/404|not found/i.test(message)) {
+        if (error instanceof BlobNotFoundError) {
           deletedOrAbsent = true;
         } else {
           deleteFailures += 1;
