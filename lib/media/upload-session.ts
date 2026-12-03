@@ -5,12 +5,13 @@ import { redis } from "@/lib/redis";
 import {
   MediaQuotaDeniedError,
   reserveMediaUploadQuotaInTransaction,
+  withSerializableUploadTransaction,
   type MediaQuotaReservation,
 } from "@/lib/media/upload-quota";
 import type { SecureMediaKind } from "@/lib/media/upload-policy";
 import { recordMediaMetric } from "@/lib/media/metrics";
 
-const SESSION_TTL_MS = 24 * 60 * 60_000;
+export const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60_000;
 const FINALIZE_LOCK_SECONDS = 10 * 60;
 const CREATE_LOCK_SECONDS = 15;
 
@@ -189,7 +190,7 @@ export async function createOrGetUploadSession(input: {
   metadata: UploadMetadata;
 }): Promise<
   | { ok: true; session: SecureUploadSession; reused: boolean }
-  | { ok: false; status: number; message: string }
+  | { ok: false; status: number; message: string; code?: string }
 > {
   const existing = await getUploadSession(input.id);
   if (existing) {
@@ -230,7 +231,7 @@ export async function createOrGetUploadSession(input: {
   }
 
   try {
-    const result = await prisma.$transaction(
+    const result = await withSerializableUploadTransaction(
       async (tx) => {
         const concurrentRow = await rowById(tx, input.id);
         const concurrent = concurrentRow ? toSession(concurrentRow) : null;
@@ -251,7 +252,7 @@ export async function createOrGetUploadSession(input: {
             expectedBytes: input.expectedBytes,
             metadata: input.metadata as unknown as Prisma.InputJsonValue,
             status: "reserved",
-            expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
+            expiresAt: new Date(now.getTime() + UPLOAD_SESSION_TTL_MS),
           },
         });
         await reserveMediaUploadQuotaInTransaction(tx, {
@@ -267,7 +268,6 @@ export async function createOrGetUploadSession(input: {
         if (!session) throw new Error("upload_session_create_failed");
         return { session, reused: false };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
     if (!result.reused) {
       await recordMediaMetric({
@@ -287,7 +287,7 @@ export async function createOrGetUploadSession(input: {
         sessionId: input.id,
         metadata: { reason: error.message },
       });
-      return { ok: false, status: error.status, message: error.message };
+      return { ok: false, status: error.status, message: error.message, code: error.code };
     }
     throw error;
   } finally {

@@ -35,6 +35,19 @@ export type ManagedUploadOptions = {
   suppressGlobalProgress?: boolean;
 };
 
+export type OpenManagedUpload = {
+  sessionId: string;
+  fileName: string;
+  usage: string;
+  temporaryOwner: boolean;
+  canResume: boolean;
+};
+
+export type OpenManagedUploadState = {
+  atCapacity: boolean;
+  uploads: OpenManagedUpload[];
+};
+
 type PendingUpload = {
   sessionId: string;
   fingerprint: string;
@@ -171,15 +184,31 @@ function updatePhase(
 export async function cancelManagedMediaUpload(sessionId: string) {
   activeControllers.get(sessionId)?.abort();
   activeControllers.delete(sessionId);
-  retryPayloads.delete(sessionId);
   const response = await fetch("/api/upload/abort", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sessionId }),
   });
-  if (response.ok) removePending(sessionId);
+  if (response.ok) {
+    removePending(sessionId);
+    retryPayloads.delete(sessionId);
+  }
   return response;
+}
+
+export async function fetchOpenManagedUploads(signal?: AbortSignal): Promise<OpenManagedUploadState> {
+  const response = await fetch("/api/upload/open", {
+    credentials: "include",
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error("فهرست آپلودهای باز دریافت نشد.");
+  return response.json();
+}
+
+export function canRetryManagedMediaUpload(sessionId: string) {
+  return retryPayloads.has(sessionId) && !activeControllers.has(sessionId);
 }
 
 export async function retryManagedMediaUpload(sessionId: string) {
@@ -326,6 +355,24 @@ async function finalizeUpload(
       { ok: false, code: "network", message: "تکمیل آپلود پس از چند تلاش ناموفق بود." },
       503,
     )
+  );
+}
+
+export function resumeManagedMediaUpload(upload: OpenManagedUpload) {
+  if (!upload.canResume) return retryManagedMediaUpload(upload.sessionId);
+  const pending = pendingUploads().find((item) => item.sessionId === upload.sessionId);
+  return finalizeUpload(
+    pending ?? {
+      sessionId: upload.sessionId,
+      fingerprint: upload.sessionId,
+      fileName: upload.fileName,
+      fileSize: 0,
+      mimeType: "",
+      phase: "uploaded",
+      updatedAt: new Date().toISOString(),
+    },
+    uploadDeviceId(),
+    { suppressGlobalProgress: true },
   );
 }
 
@@ -509,6 +556,10 @@ export async function uploadManagedMedia(
         }
         if (["rejected", "failed"].includes(phase)) {
           removePending(sessionId);
+          retryPayloads.delete(sessionId);
+          if (current.body.code === "upload_expired") {
+            return uploadManagedMedia(form, options);
+          }
           return jsonResponse(
             {
               ok: false,
@@ -585,11 +636,29 @@ export async function uploadManagedMedia(
     return finalized;
   } catch (error) {
     if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
-      await cancelManagedMediaUpload(sessionId).catch(() => undefined);
+      if (!controller.signal.aborted) {
+        await cancelManagedMediaUpload(sessionId).catch(() => undefined);
+      }
       return jsonResponse(
         { ok: false, code: "canceled", message: "آپلود لغو شد." },
         499,
       );
+    }
+    // The Blob SDK discards the presign endpoint's error body and status.
+    if (error instanceof Error && error.message.endsWith("Failed to retrieve the presigned URL")) {
+      const open = await fetchOpenManagedUploads(signal).catch(() => null);
+      if (open?.atCapacity) {
+        if (!open.uploads.some((upload) => upload.sessionId === sessionId)) {
+          removePending(sessionId);
+          retryPayloads.delete(sessionId);
+        }
+        return jsonResponse({
+          ok: false,
+          code: "open_upload_limit",
+          message: "سقف آپلود هم‌زمان پر شده",
+          openUploads: open,
+        }, 429);
+      }
     }
     // Keep the durable session so retry uses the same reservation and can
     // finalize an upload that reached Blob just before a network interruption.
