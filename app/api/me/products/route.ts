@@ -35,6 +35,7 @@ const legacyMyProductSelect = {
   followCount: true,
   metadata: true,
   createdAt: true,
+  updatedAt: true,
 } satisfies Prisma.ProductSelect;
 
 function stringListFromUnknown(value: unknown): string[] {
@@ -50,7 +51,9 @@ export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ products: [], loggedIn: false });
 
-  const requestedWorkspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
+  const search = new URL(request.url).searchParams;
+  const requestedWorkspaceId = search.get("workspaceId")?.trim() || null;
+  const selectedSlug = search.get("slug")?.trim() || undefined;
   let rows: Prisma.ProductGetPayload<{ select: typeof legacyMyProductSelect }>[];
   let resolvedWorkspaceId: string | null = null;
   try {
@@ -67,7 +70,7 @@ export async function GET(request: Request) {
 
     resolvedWorkspaceId = activeMembership.workspace.id;
     rows = await prisma.product.findMany({
-      where: { status: { not: ReviewStatus.removed }, OR: [
+      where: { ...(selectedSlug ? { slug: selectedSlug } : {}), status: { not: ReviewStatus.removed }, OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
         ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
       ] },
@@ -84,7 +87,7 @@ export async function GET(request: Request) {
     }
     console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
     rows = await prisma.product.findMany({
-      where: { creatorId: userId, status: { not: ReviewStatus.removed } },
+      where: { ...(selectedSlug ? { slug: selectedSlug } : {}), creatorId: userId, status: { not: ReviewStatus.removed } },
       orderBy: { createdAt: "desc" },
       select: legacyMyProductSelect,
     });
@@ -131,6 +134,7 @@ export async function GET(request: Request) {
         category: p.category,
         stage: p.stage ?? textValue(meta.stage),
         status: p.status,
+        updatedAt: p.updatedAt.toISOString(),
         needsEditNote: textValue(meta.needsEditNote ?? meta.editReason ?? meta.reviewNote),
         rejectionReason: p.status === ReviewStatus.rejected ? textValue((meta as Record<string, unknown>).rejectionReason ?? meta.reviewNote ?? meta.needsEditNote) : "",
         tags: stringListFromUnknown(p.tags ?? meta.tags),

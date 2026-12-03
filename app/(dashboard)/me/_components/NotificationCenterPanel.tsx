@@ -17,6 +17,8 @@ import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
+import { safeNotificationActionHref } from "@/lib/notifications/action-href";
+import { recordNotificationActionClick } from "@/lib/notifications/observation-client";
 
 type NotificationItem = {
   id: string;
@@ -53,15 +55,10 @@ function faDate(value: string) {
   }).format(date);
 }
 
-function safeTargetHref(value: string | null | undefined) {
-  const href = value?.trim();
-  return href && href.startsWith("/") && !href.startsWith("//") ? href : null;
-}
-
-function publishNotificationState(items: NotificationItem[]) {
+function publishNotificationState(items: NotificationItem[], unread: number) {
   const unreadItems = items.filter((item) => !item.read);
   window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", {
-    detail: { notifications: unreadItems, unread: unreadItems.length },
+    detail: { notifications: unreadItems, unread },
   }));
   window.dispatchEvent(new Event("ravaj:notifications-changed"));
 }
@@ -130,6 +127,8 @@ export function NotificationsDashboardPanel() {
   }, [filter, items]);
 
   const detailId = selected?.id;
+  const selectedRead = detailId ? items.find((item) => item.id === detailId)?.read ?? selected?.read : false;
+  const actionHref = safeNotificationActionHref(selected?.targetHref);
   useEffect(() => {
     if (!detailId || !detailHeading || typeof IntersectionObserver === "undefined") return;
     let visible = false;
@@ -141,7 +140,7 @@ export function NotificationsDashboardPanel() {
       timeout = window.setTimeout(() => {
         if (document.visibilityState !== "visible" || !visible || !detailHeading.isConnected) return;
         sent = true;
-        void fetch("/api/me/notifications", {
+        void globalThis.fetch("/api/me/notifications", {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -162,7 +161,7 @@ export function NotificationsDashboardPanel() {
     };
   }, [detailId, detailHeading]);
 
-  const applyReadState = (ids?: string[]) => {
+  const applyReadState = (ids: string[] | undefined, unreadCount: number | undefined) => {
     const idSet = ids ? new Set(ids) : null;
     const next = items.map((item) => (
       !item.read && (!idSet || idSet.has(item.id))
@@ -170,8 +169,9 @@ export function NotificationsDashboardPanel() {
         : item
     ));
     setItems(next);
-    setUnread(next.filter((item) => !item.read).length);
-    publishNotificationState(next);
+    const count = typeof unreadCount === "number" ? unreadCount : next.filter((item) => !item.read).length;
+    setUnread(count);
+    publishNotificationState(next, count);
   };
 
   const markRead = async (id: string) => {
@@ -184,19 +184,18 @@ export function NotificationsDashboardPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: [id] }),
       });
-      const result = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
-      if (!response.ok || result.ok === false) throw new Error(result.message || result.error || "ثبت خوانده‌شدن انجام نشد.");
-      applyReadState([id]);
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; unread?: number; message?: string; error?: string };
+      if (!response.ok || result.ok !== true) throw new Error(result.message || result.error || "ثبت خوانده‌شدن انجام نشد.");
+      applyReadState([id], result.unread);
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "ثبت وضعیت خوانده‌شدن انجام نشد.";
       setError(reason);
-      showDashboardToast({ type: "error", title: "اعلان خوانده نشد", description: reason });
+      showDashboardToast({ type: "error", title: "علامت‌گذاری اعلان انجام نشد", description: reason });
     } finally { setBusyId(null); }
   };
 
   const openNotification = (item: NotificationItem) => {
-    setSelected(item.read ? item : { ...item, read: true });
-    if (!item.read) void markRead(item.id);
+    setSelected(item);
   };
 
   const markAllRead = async () => {
@@ -208,10 +207,10 @@ export function NotificationsDashboardPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
-      const result = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
-      if (!response.ok || result.ok === false) throw new Error(result.message || result.error || "خوانده‌کردن همه اعلان‌ها انجام نشد.");
-      applyReadState();
-      showDashboardToast({ type: "success", title: "اعلان‌ها خوانده شدند" });
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; unread?: number; message?: string; error?: string };
+      if (!response.ok || result.ok !== true) throw new Error(result.message || result.error || "خوانده‌کردن همه اعلان‌ها انجام نشد.");
+      applyReadState(undefined, result.unread);
+      showDashboardToast({ type: "success", title: "همه اعلان‌ها به‌عنوان خوانده‌شده علامت خوردند" });
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "خوانده‌کردن همه اعلان‌ها انجام نشد.";
       setError(reason);
@@ -237,8 +236,8 @@ export function NotificationsDashboardPanel() {
           <div className="flex flex-wrap items-center gap-2">
             {([
               ["all", "همه"],
-              ["unread", "نخوانده"],
-              ["read", "خوانده‌شده"],
+              ["unread", "علامت‌نخورده"],
+              ["read", "علامت‌خورده"],
             ] as Array<[NotificationFilter, string]>).map(([value, label]) => (
               <button
                 key={value}
@@ -258,7 +257,7 @@ export function NotificationsDashboardPanel() {
 
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-rose-50 px-3 py-1.5 text-[11px] font-black text-rose-600">
-              {unread.toLocaleString("fa-IR")} نخوانده
+              {unread.toLocaleString("fa-IR")} علامت‌نخورده
             </span>
             <button
               type="button"
@@ -267,7 +266,7 @@ export function NotificationsDashboardPanel() {
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100"
             >
               {markAllBusy ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <CheckCheck className="h-4 w-4" />}
-              همه خوانده شد
+              علامت‌گذاری همه به‌عنوان خوانده‌شده
             </button>
           </div>
         </div>
@@ -290,7 +289,7 @@ export function NotificationsDashboardPanel() {
               <Bell className="h-6 w-6" />
             </span>
             <p className="mt-4 text-sm font-black text-slate-700">
-              {filter === "unread" ? "اعلان نخوانده‌ای نداری." : filter === "read" ? "هنوز اعلان خوانده‌شده‌ای نداری." : "فعلاً اعلانی نداری."}
+              {filter === "unread" ? "اعلان علامت‌نخورده‌ای نداری." : filter === "read" ? "هنوز اعلانی به‌عنوان خوانده‌شده علامت نخورده." : "فعلاً اعلانی نداری."}
             </p>
           </div>
         ) : (
@@ -335,11 +334,11 @@ export function NotificationsDashboardPanel() {
                     className="mt-1 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-[10px] font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"
                   >
                     {busyId === item.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Check className="h-3.5 w-3.5" />}
-                    خوانده شد
+                    علامت‌گذاری به‌عنوان خوانده‌شده
                   </button>
                 ) : (
                   <span className="mt-1 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-500">
-                    خوانده‌شده
+                    علامت‌خورده به‌عنوان خوانده‌شده
                   </span>
                 )}
               </div>
@@ -389,15 +388,25 @@ export function NotificationsDashboardPanel() {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
                 <span>{faDate(selected.createdAt)}</span>
-                <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                  <CheckCheck className="h-4 w-4" />
-                  خوانده‌شده
-                </span>
+                {selectedRead ? (
+                  <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                    <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                    علامت‌خورده به‌عنوان خوانده‌شده
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => void markRead(selected.id)} disabled={busyId !== null || markAllBusy}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:opacity-50">
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    علامت‌گذاری به‌عنوان خوانده‌شده
+                  </button>
+                )}
               </div>
 
-              {safeTargetHref(selected.targetHref) ? (
+              {actionHref ? (
                 <Link
-                  href={safeTargetHref(selected.targetHref)!}
+                  href={actionHref}
+                  onClick={() => recordNotificationActionClick(selected.id)}
+                  onAuxClick={(event) => { if (event.button === 1) recordNotificationActionClick(selected.id); }}
                   className="mt-5 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white no-underline transition-colors duration-200 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
                 >
                   رفتن به بخش مرتبط

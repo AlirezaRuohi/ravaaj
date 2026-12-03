@@ -1,3 +1,5 @@
+import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
@@ -119,6 +121,7 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
     coverImageName?: string;
     publishMode?: "draft" | "review" | "scheduled";
     acceptedTerms?: boolean;
+    expectedUpdatedAt?: string;
   };
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
   const issues = validateProductSubmission(body as Record<string, unknown>, {
@@ -130,14 +133,53 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
       { status: 400 },
     );
   }
-  const result = await dbUpdateProduct(slug, userId, body);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({
-    ok: true,
-    pendingReview: result.pendingReview,
-    requestId: result.requestId,
-    message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
-  });
+  const readReceipt = readSubmissionReceipt(request, ["product-edit", userId, slug], parsed.data);
+  if (readReceipt.error) return readReceipt.error;
+  const receipt = readReceipt.receipt;
+  const replay = async () => {
+    if (!receipt) return null;
+    const previous = await prisma.productDraftMutationReceipt.findUnique({
+      where: { submissionKey: receipt.submissionKey },
+      select: {
+        submissionPayloadHash: true,
+        createdAt: true,
+        product: { select: { ownerWorkspaceId: true, creatorId: true } },
+      },
+    });
+    if (!previous) return null;
+    if (!(await userCanManageOwnedEntity({
+      userId,
+      ownerWorkspaceId: previous.product.ownerWorkspaceId,
+      legacyOwnerUserId: previous.product.creatorId,
+    }))) return NextResponse.json({ message: "به این محصول دسترسی نداری." }, { status: 403 });
+    return submissionReplay(receipt, previous, (value) => NextResponse.json({
+      ok: true,
+      updatedAt: value.createdAt.toISOString(),
+      message: "این نسخه قبلاً ذخیره شده است.",
+    }));
+  };
+  const previous = await replay();
+  if (previous) return previous;
+  try {
+    const result = await dbUpdateProduct(slug, userId, body, {
+      expectedUpdatedAt: body.expectedUpdatedAt,
+      editReceipt: receipt,
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({
+      ok: true,
+      pendingReview: result.pendingReview,
+      requestId: result.requestId,
+      updatedAt: "updatedAt" in result ? result.updatedAt : undefined,
+      message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : body.publishMode === "review" ? "محصول برای بررسی ارسال شد." : "تغییرات محصول ذخیره شد.",
+    });
+  } catch (error) {
+    if (receipt && isUniqueSubmissionError(error)) {
+      const concurrent = await replay();
+      if (concurrent) return concurrent;
+    }
+    throw error;
+  }
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {

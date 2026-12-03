@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { syncMakerNotifications } from "@/lib/notifications/maker-sync";
-import { dbListNotifications, dbMarkNotificationsRead, dbRecordNotificationDetailOpen } from "@/lib/data/notifications";
+import { dbListNotifications, dbMarkNotificationsRead, dbRecordNotificationActionClick, dbRecordNotificationDetailOpen } from "@/lib/data/notifications";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,11 @@ export async function GET(request: Request) {
   }
 }
 
-// علامت‌گذاری به‌عنوان خوانده‌شده (همه، یا فقط ids مشخص)
+function validNotificationId(id: unknown): id is string {
+  return typeof id === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+}
+
+// علامت‌گذاری صریح یا ثبت مشاهدهٔ جزئیات/اقدام؛ هرکدام وضعیت مستقلی است.
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
@@ -45,28 +49,31 @@ export async function POST(request: Request) {
   };
   if (body.action !== undefined) {
     const id = body.notificationId;
-    if (body.action !== "detail-opened" || typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) {
+    if ((body.action !== "detail-opened" && body.action !== "action-clicked") || !validNotificationId(id)
+      || body.all !== undefined || body.ids !== undefined || url.searchParams.has("all")) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
     try {
-      await dbRecordNotificationDetailOpen(userId, id);
+      if (body.action === "detail-opened") await dbRecordNotificationDetailOpen(userId, id);
+      else await dbRecordNotificationActionClick(userId, id);
       return new Response(null, { status: 204 });
     } catch (error) {
-      console.error("/api/me/notifications detail receipt failed", error);
+      console.error("/api/me/notifications observation receipt failed", error);
       return NextResponse.json({ ok: false }, { status: 503 });
     }
   }
-  const requestedIds = Array.isArray(body.ids) ? body.ids.filter(Boolean) : [];
-
-  // برای «خواندن همه» چند حالت را می‌پذیریم تا اگر body در کلاینت/مرورگر درست parse نشد،
-  // دکمه همچنان کار کند. نبود ids هم یعنی mark all.
-  const shouldMarkAll = body.all === true || url.searchParams.get("all") === "1" || requestedIds.length === 0;
+  const shouldMarkAll = body.all === true || url.searchParams.get("all") === "1";
+  const requestedIds = Array.isArray(body.ids) ? body.ids : [];
+  if ((!shouldMarkAll && requestedIds.length === 0) || (shouldMarkAll && body.ids !== undefined)
+    || requestedIds.length > 100 || !requestedIds.every(validNotificationId)) {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
   try {
     await dbMarkNotificationsRead(userId, shouldMarkAll ? undefined : requestedIds);
     const data = await dbListNotifications(userId, { unreadOnly: true });
     return NextResponse.json({ ok: true, ...data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("/api/me/notifications mark-read failed", error);
-    return NextResponse.json({ ok: false, notifications: [], unread: 0 }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: false }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

@@ -6,9 +6,13 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type CatalogRow={type:string;label:string;category:string};
 type PolicyRow={eventType:string;channel:string;enabled:boolean};
+type InAppObservation={
+  markedRead:boolean;markedReadAt:string|null;detailOpenedAt:string|null;actionClickedAt:string|null;
+};
 type DeliveryRow={
   id:string;eventType:string;channel:string;status:string;recipientType:string;recipientId:string;
   skipReason:string|null;attempts:number;maxAttempts:number;createdAt:string;lastError:string|null;
+  deliveredAt:string|null;observation:InAppObservation|null;
 };
 type TemplateRow={eventType:string;version:number;title:string;body:string;pushTitle:string;pushBody:string};
 type Payload={
@@ -16,6 +20,31 @@ type Payload={
   queue:{pending:number};deliveries:DeliveryRow[];smsLocked:boolean;
 };
 const CHANNELS=[["in_app","داخل رواج"],["email","ایمیل"],["push","Push"]] as const;
+
+const observationDate = new Intl.DateTimeFormat("fa-IR", {
+  dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran",
+});
+
+function ObservationValue({value,empty}: {value:string|null;empty:string}){
+  return value
+    ? <time dateTime={value}>{observationDate.format(new Date(value))}</time>
+    : <span className="text-slate-500">{empty}</span>;
+}
+
+function UserDeliveryObservation({row}: {row:DeliveryRow}){
+  const observation=row.observation;
+  return <details className="mt-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+    <summary className="cursor-pointer text-[11px] font-black text-slate-800">تحویل و مشاهدهٔ کاربر</summary>
+    <p className="mt-2 break-all text-[10px] font-bold text-slate-500">شناسهٔ گیرنده: <bdi>{row.recipientId}</bdi></p>
+    <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-y-1.5 text-[11px] font-bold text-slate-700">
+      <dt>تحویل داخل رواج</dt><dd><ObservationValue value={row.deliveredAt} empty={row.status==="delivered"?"تحویل شد؛ زمان ثبت نشده":"ثبت نشده"}/></dd>
+      <dt>علامت‌گذاری به‌عنوان خوانده‌شده</dt><dd><ObservationValue value={observation?.markedReadAt??null} empty={observation?.markedRead?"علامت خورده؛ زمان ثبت نشده":"ثبت نشده"}/></dd>
+      <dt>باز شدن جزئیات</dt><dd><ObservationValue value={observation?.detailOpenedAt??null} empty="مشاهده ثبت نشده"/></dd>
+      <dt>کلیک روی اقدام</dt><dd><ObservationValue value={observation?.actionClickedAt??null} empty="ثبت نشده"/></dd>
+    </dl>
+    <p className="mt-2 text-[10px] font-bold leading-5 text-slate-500">باز شدن جزئیات به معنی خواندن کامل نیست. نبود سابقه هم یعنی داده‌ای ثبت نشده، نه اینکه کاربر حتماً ندیده.</p>
+  </details>;
+}
 
 export function NotificationPhase4AdminPanel(){
   const [data,setData]=useState<Payload|null>(null);
@@ -110,6 +139,7 @@ export function NotificationPhase4AdminPanel(){
             <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[11px] font-black text-slate-800">{row.eventType} · {row.channel}</p><p className="mt-1 text-[10px] font-bold text-slate-500">{row.status}{row.skipReason?` · ${row.skipReason}`:""} · تلاش {row.attempts}/{row.maxAttempts}</p></div>
             <div className="flex gap-1">{["failed","skipped"].includes(row.status)&&row.channel!=="sms"?<button disabled={Boolean(busy)} onClick={()=>void action({action:"retry_delivery",id:row.id},`retry:${row.id}`)} className="min-h-9 rounded-lg border border-violet-200 bg-white px-2 text-[10px] font-black text-violet-700">Retry</button>:null}
             {["queued","retrying"].includes(row.status)?<button disabled={Boolean(busy)} onClick={()=>void action({action:"cancel_delivery",id:row.id},`cancel:${row.id}`)} className="min-h-9 rounded-lg border border-rose-200 bg-white px-2 text-[10px] font-black text-rose-700">لغو</button>:null}</div></div>
+            {row.channel==="in_app"&&row.recipientType==="USER"?<UserDeliveryObservation row={row}/>:null}
             {row.lastError?<p className="mt-2 line-clamp-2 text-[10px] font-bold text-rose-600">{row.lastError}</p>:null}
           </article>)}
         </div>

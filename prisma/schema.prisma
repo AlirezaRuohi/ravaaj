@@ -759,7 +759,6 @@ model Notification {
   targetHref   String?
   dedupeKey    String?  @unique
   read         Boolean  @default(false)
-  firstDetailOpenedAt DateTime?
   createdAt    DateTime @default(now())
 
   @@index([userId, read])

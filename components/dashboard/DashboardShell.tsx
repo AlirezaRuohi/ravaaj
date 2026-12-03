@@ -1,6 +1,8 @@
 "use client";
 
 import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
+import { safeNotificationActionHref } from "@/lib/notifications/action-href";
+import { recordNotificationActionClick } from "@/lib/notifications/observation-client";
 
 import Image from "next/image";
 import NextLink from "next/link";
@@ -107,7 +109,7 @@ function SidebarCountBadge({
         tone,
         className,
       )}
-      aria-label={`${label} اعلان خوانده‌نشده`}
+      aria-label={`${label} اعلان علامت‌نخورده`}
     >
       <span key={count} className="dashboard-sidebar-badge-value relative z-10">
         {label}
@@ -798,11 +800,12 @@ function DashboardTopbar({
     }
   };
 
-  const openNotification = async (item: HeaderNotification) => {
-    if (!(await markNotificationRead(item.id))) return;
+  const openNotification = (item: HeaderNotification) => {
     setOpenPanel(null);
-    if (item.targetHref?.startsWith("/") && !item.targetHref.startsWith("//")) {
-      navigateDashboardDestination(item.targetHref, router.push);
+    const href = safeNotificationActionHref(item.targetHref);
+    if (href) {
+      recordNotificationActionClick(item.id);
+      navigateDashboardDestination(href, router.push);
       return;
     }
     navigateDashboardDestination(resolveDashboardHref("/me?view=for-me", workspaceId), router.push);
@@ -874,7 +877,7 @@ function DashboardTopbar({
                     <div className="min-w-0">
                       <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
                       <p className="mt-1 text-[11px] font-bold text-slate-500">
-                        {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را دیده‌ای"}
+                        {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان علامت‌نخورده` : "اعلان علامت‌نخورده‌ای نداری"}
                       </p>
                     </div>
                     <button
@@ -884,7 +887,7 @@ function DashboardTopbar({
                       className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 text-[11px] font-black text-violet-700 transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {notificationMarkAllBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <CheckCheck className="h-3.5 w-3.5" />}
-                      همه خوانده شد
+                      علامت‌گذاری همه
                     </button>
                   </div>
                   {notificationError ? <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{notificationError}</p> : null}

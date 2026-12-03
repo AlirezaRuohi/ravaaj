@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { canonicalNotificationEventType } from "@/lib/notifications/catalog";
 import { buildNotificationCopy } from "@/lib/notifications/templates";
 import { emitNotificationEvent } from "@/lib/notifications/events";
+import { safeNotificationActionHref } from "@/lib/notifications/action-href";
 
 export type NotificationView = {
   id: string;
@@ -196,19 +197,118 @@ export async function dbListNotifications(
   };
 }
 
+const MARKED_READ = "NOTIFICATION_FIRST_MARKED_READ";
+const DETAIL_OPENED = "NOTIFICATION_FIRST_DETAIL_OPENED";
+const ACTION_CLICKED = "NOTIFICATION_FIRST_ACTION_CLICKED";
+type NotificationObservationType = typeof MARKED_READ | typeof DETAIL_OPENED | typeof ACTION_CLICKED;
+
+function notificationObservationId(eventType: NotificationObservationType, id: string) {
+  return `notification-first:${eventType}:${id}`;
+}
+
+function notificationObservation(userId: string, id: string, eventType: NotificationObservationType, createdAt: Date) {
+  return {
+    id: notificationObservationId(eventType, id),
+    actorUserId: userId,
+    eventType,
+    entityType: "notification",
+    entityId: id,
+    source: "in_app",
+    createdAt,
+  };
+}
+
+// An observation never marks an unread item. Duplicates preserve the first
+// timestamp, including across devices and parallel requests.
 export async function dbRecordNotificationDetailOpen(userId: string, id: string) {
-  await prisma.notification.updateMany({
-    where: { userId, id, firstDetailOpenedAt: null },
-    data: { firstDetailOpenedAt: new Date() },
+  const item = await prisma.notification.findFirst({ where: { userId, id }, select: { id: true } });
+  if (!item) return;
+  await prisma.analyticsEvent.createMany({
+    data: [notificationObservation(userId, item.id, DETAIL_OPENED, new Date())],
+    skipDuplicates: true,
+  });
+}
+
+export async function dbRecordNotificationActionClick(userId: string, id: string) {
+  const item = await prisma.notification.findFirst({
+    where: { userId, id },
+    select: { id: true, targetHref: true },
+  });
+  if (!item || !safeNotificationActionHref(item.targetHref)) return;
+  await prisma.analyticsEvent.createMany({
+    data: [notificationObservation(userId, item.id, ACTION_CLICKED, new Date())],
+    skipDuplicates: true,
   });
 }
 
 export async function dbMarkNotificationsRead(userId: string, ids?: string[]) {
-  await prisma.notification.updateMany({
-    where: { userId, read: false, ...(ids && ids.length ? { id: { in: ids } } : {}) },
-    data: { read: true },
+  // Only explicit marks write receipts; never treat an empty ids list as "all".
+  if (ids?.length === 0) return { ok: true as const };
+  await prisma.$transaction(async (tx) => {
+    const rows = await tx.notification.updateManyAndReturn({
+      where: { userId, read: false, ...(ids ? { id: { in: ids } } : {}) },
+      data: { read: true },
+      select: { id: true },
+    });
+    const createdAt = new Date();
+    for (let offset = 0; offset < rows.length; offset += 500) {
+      await tx.analyticsEvent.createMany({
+        data: rows.slice(offset, offset + 500).map(({ id }) => notificationObservation(userId, id, MARKED_READ, createdAt)),
+        skipDuplicates: true,
+      });
+    }
   });
   return { ok: true as const };
+}
+
+type NotificationDeliveryObservation = {
+  markedRead: boolean;
+  markedReadAt: string | null;
+  detailOpenedAt: string | null;
+  actionClickedAt: string | null;
+};
+
+export async function dbReadUserDeliveryObservations(
+  deliveries: Array<{ id: string; userId: string }>,
+): Promise<Map<string, NotificationDeliveryObservation>> {
+  if (!deliveries.length) return new Map();
+  const prefix = "notification-delivery:";
+  const deliveryById = new Map(deliveries.map(({ id, userId }) => [id, userId]));
+  const linkedRows = await prisma.notification.findMany({
+    where: { dedupeKey: { in: deliveries.map(({ id }) => prefix + id) } },
+    select: { id: true, userId: true, dedupeKey: true, read: true },
+  });
+  const byDeliveryId = new Map<string, NotificationDeliveryObservation>();
+  const byNotificationId = new Map<string, { userId: string; observation: NotificationDeliveryObservation }>();
+  for (const row of linkedRows) {
+    const deliveryId = row.dedupeKey?.startsWith(prefix) ? row.dedupeKey.slice(prefix.length) : "";
+    if (!deliveryId || deliveryById.get(deliveryId) !== row.userId) continue;
+    const observation = { markedRead: row.read, markedReadAt: null, detailOpenedAt: null, actionClickedAt: null };
+    byDeliveryId.set(deliveryId, observation);
+    byNotificationId.set(row.id, { userId: row.userId, observation });
+  }
+  if (!byNotificationId.size) return byDeliveryId;
+  const receiptIds = [...byNotificationId.keys()].flatMap((id) =>
+    [MARKED_READ, DETAIL_OPENED, ACTION_CLICKED].map((eventType) => notificationObservationId(eventType, id)),
+  );
+  const observations = await prisma.analyticsEvent.findMany({
+    where: {
+      id: { in: receiptIds },
+      source: "in_app",
+      entityType: "notification",
+    },
+    select: { actorUserId: true, entityId: true, eventType: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  for (const event of observations) {
+    const row = event.entityId ? byNotificationId.get(event.entityId) : undefined;
+    if (!row || event.actorUserId !== row.userId) continue;
+    const timestamp = event.createdAt.toISOString();
+    if (event.eventType === MARKED_READ && row.observation.markedRead) row.observation.markedReadAt ??= timestamp;
+    if (event.eventType === DETAIL_OPENED) row.observation.detailOpenedAt ??= timestamp;
+    if (event.eventType === ACTION_CLICKED) row.observation.actionClickedAt ??= timestamp;
+  }
+  return byDeliveryId;
 }
 
 // تعدادِ اعلانِ خوانده‌نشده به تفکیکِ بخشِ سایدبار/باکس‌های داشبورد.
