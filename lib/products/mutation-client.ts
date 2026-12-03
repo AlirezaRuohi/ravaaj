@@ -5,15 +5,21 @@ export type ProductMutationResult = {
   slug?: string;
   message?: string;
   pendingReview?: boolean;
+  updatedAt?: string;
 };
 
 export class ProductMutationRequestError extends Error {
   readonly kind: "network" | "server" | "response";
 
-  constructor(message: string, kind: "network" | "server" | "response") {
+  readonly status?: number;
+  readonly fields: string[];
+
+  constructor(message: string, kind: "network" | "server" | "response", status?: number, fields: string[] = []) {
     super(message);
     this.name = "ProductMutationRequestError";
     this.kind = kind;
+    this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -59,7 +65,8 @@ export async function requestProductMutation(
       : typeof data?.error === "string" && data.error.trim()
         ? data.error
         : responseMessage(response.status);
-    throw new ProductMutationRequestError(message, "server");
+    const fields = Array.isArray(data?.fields) ? data.fields.filter((field): field is string => typeof field === "string").slice(0, 20) : [];
+    throw new ProductMutationRequestError(message, "server", response.status, fields);
   }
 
   if (data?.ok !== true || (method === "POST" && (typeof data.slug !== "string" || !data.slug.trim()))) {
@@ -77,5 +84,51 @@ export async function requestProductMutation(
     slug: typeof data.slug === "string" ? data.slug : undefined,
     message: typeof data.message === "string" ? data.message : undefined,
     pendingReview: typeof data.pendingReview === "boolean" ? data.pendingReview : undefined,
+    updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : undefined,
   };
+}
+
+type ProductMutationIntent = "draft" | "review";
+
+export type ProductMutationAttempt = {
+  intent: ProductMutationIntent;
+  url: string;
+  method: "POST" | "PATCH";
+  payload: Record<string, unknown>;
+  formSnapshot: string;
+  idempotent: boolean;
+};
+
+type PendingProductMutation = ProductMutationAttempt & { key: string };
+
+export type ProductMutationJournal = { current: PendingProductMutation | null };
+
+export async function commitProductMutation(
+  journal: ProductMutationJournal,
+  attempt: ProductMutationAttempt,
+  request = requestProductMutation,
+) {
+  const previous = journal.current;
+  if (previous && previous.intent !== attempt.intent) {
+    throw new Error("نتیجهٔ درخواست قبلی نامشخص است. ابتدا همان عملیات را دوباره انجام بده.");
+  }
+  // Keep the exact same serialized input and key after an ambiguous response.
+  // Edits entered since that attempt belong to a separate mutation.
+  const sent = previous ?? {
+    ...attempt,
+    payload: JSON.parse(JSON.stringify(attempt.payload)) as Record<string, unknown>,
+    key: crypto.randomUUID(),
+  };
+  try {
+    const result = await request(sent.url, sent.method, sent.payload, sent.idempotent ? sent.key : undefined);
+    journal.current = null;
+    return { result, sent, replayed: previous !== null };
+  } catch (error) {
+    const definitive = error instanceof ProductMutationRequestError
+      && error.kind === "server"
+      && error.status !== undefined
+      && error.status >= 400 && error.status < 500;
+    journal.current = previous ?? (!definitive && sent.idempotent ? sent : null);
+    throw error;
+  }
 }

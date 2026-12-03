@@ -12,6 +12,8 @@ import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import dynamic from "next/dynamic";
 import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
+import { safeNotificationActionHref } from "@/lib/notifications/action-href";
+import { recordNotificationActionClick } from "@/lib/notifications/observation-client";
 
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
 
@@ -114,7 +116,7 @@ type NotificationBellButtonProps = {
 
 function NotificationBellButton({ unread, open, onClick, variant }: NotificationBellButtonProps) {
   const compact = variant === "compact";
-  const unreadLabel = unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "بدون اعلان خوانده‌نشده";
+  const unreadLabel = unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان علامت‌نخورده` : "بدون اعلان علامت‌نخورده";
 
   return (
     <button
@@ -362,8 +364,11 @@ export default function RavajHeader({
         credentials: "include",
         body: JSON.stringify({ ids: [id] }),
       });
-      if (!response.ok) throw new Error("mark read failed");
-      notifyNotificationsChanged(nextNotifs, nextUnread);
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; unread?: number };
+      if (!response.ok || result.ok !== true) throw new Error("mark read failed");
+      const confirmedUnread = typeof result.unread === "number" ? result.unread : nextUnread;
+      setUnread(confirmedUnread);
+      notifyNotificationsChanged(nextNotifs, confirmedUnread);
     } catch {
       setNotifs(previousNotifs);
       setUnread(previousUnread);
@@ -391,7 +396,8 @@ export default function RavajHeader({
         credentials: "include",
         body: JSON.stringify({ all: true }),
       });
-      if (!response.ok) throw new Error("mark all read failed");
+      const result = await response.json().catch(() => ({})) as { ok?: boolean };
+      if (!response.ok || result.ok !== true) throw new Error("mark all read failed");
       notifyNotificationsChanged([], 0);
     } catch {
       setNotifs(previousNotifs);
@@ -405,7 +411,8 @@ export default function RavajHeader({
   const notifHref = (n: HeaderNotif) => {
     const paymentDashboardHref = dashboardPaymentNotificationHref(n.targetHref);
     if (paymentDashboardHref) return paymentDashboardHref;
-    if (n.targetHref) return n.targetHref;
+    const directHref = safeNotificationActionHref(n.targetHref);
+    if (directHref) return directHref;
     if (notificationViewKey(n) === "wallet") return "/me?view=wallet";
     if (notificationViewKey(n) === "payments") return "/me?view=payments";
     if (notificationViewKey(n) === "support") return "/me?view=support";
@@ -1050,19 +1057,20 @@ export default function RavajHeader({
                       <div className="min-w-0">
                         <p className="text-sm font-black text-[#111827]">اعلان‌ها</p>
                         <p className="mt-0.5 text-[11px] font-bold text-[#6B7280]">
-                          {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را دیده‌ای"}
+                          {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان علامت‌نخورده` : "اعلان علامت‌نخورده‌ای نداری"}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void markAllHeaderNotificationsRead()}
+                        aria-label="علامت‌گذاری همه اعلان‌ها به‌عنوان خوانده‌شده"
                         disabled={notificationMarkAllBusy || Boolean(notificationBusyId) || unread === 0}
                         className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-black text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
                       >
                         {notificationMarkAllBusy
                           ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                           : <CheckCheck className="h-3.5 w-3.5" />}
-                        همه خوانده شد
+                        علامت‌گذاری همه
                       </button>
                     </div>
 
@@ -1078,7 +1086,7 @@ export default function RavajHeader({
                         <span className="mx-auto grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-500">
                           <Bell className="h-5 w-5" />
                         </span>
-                        <p className="mt-2 text-[12px] font-black text-slate-600">اعلان خوانده‌نشده‌ای نداری.</p>
+                        <p className="mt-2 text-[12px] font-black text-slate-600">اعلان علامت‌نخورده‌ای نداری.</p>
                       </div>
                     ) : (
                       <div className="max-h-[360px] space-y-1 overflow-y-auto overscroll-contain">
@@ -1090,8 +1098,11 @@ export default function RavajHeader({
                             <Link
                               href={notifHref(n)}
                               onClick={() => {
-                                void markOneNotifRead(n.id);
+                                if (safeNotificationActionHref(n.targetHref)) recordNotificationActionClick(n.id);
                                 setNotifOpen(false);
+                              }}
+                              onAuxClick={(event) => {
+                                if (event.button === 1 && safeNotificationActionHref(n.targetHref)) recordNotificationActionClick(n.id);
                               }}
                               className="min-w-0 flex-1 cursor-pointer rounded-xl px-1 py-1 text-right focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
                             >

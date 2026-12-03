@@ -167,7 +167,7 @@ async function createProduct(request: Request) {
         draftMutation: { workspaceId: activeWorkspace.id, allowLegacy: activeWorkspace.type === "personal", receipt },
       });
       if (updated.ok) return saved(draftSlug, 200);
-      if (updated.status !== 404) return NextResponse.json({ message: updated.error }, { status: updated.status });
+      return NextResponse.json({ message: updated.error }, { status: updated.status });
     }
 
     const product = await dbCreateProduct(
