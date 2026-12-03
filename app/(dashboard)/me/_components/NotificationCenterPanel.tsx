@@ -99,6 +99,7 @@ export function NotificationsDashboardPanel() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [markAllBusy, setMarkAllBusy] = useState(false);
+  const [detailHeading, setDetailHeading] = useState<HTMLHeadingElement | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -127,6 +128,39 @@ export function NotificationsDashboardPanel() {
     if (filter === "read") return items.filter((item) => item.read);
     return items;
   }, [filter, items]);
+
+  const detailId = selected?.id;
+  useEffect(() => {
+    if (!detailId || !detailHeading || typeof IntersectionObserver === "undefined") return;
+    let visible = false;
+    let sent = false;
+    let timeout: number | undefined;
+    const update = () => {
+      window.clearTimeout(timeout);
+      if (sent || !visible || document.visibilityState !== "visible") return;
+      timeout = window.setTimeout(() => {
+        if (document.visibilityState !== "visible" || !visible || !detailHeading.isConnected) return;
+        sent = true;
+        void fetch("/api/me/notifications", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "detail-opened", notificationId: detailId }),
+        }).catch(() => {});
+      }, 750);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.5);
+      update();
+    }, { threshold: 0.5 });
+    observer.observe(detailHeading);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timeout);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [detailId, detailHeading]);
 
   const applyReadState = (ids?: string[]) => {
     const idSet = ids ? new Set(ids) : null;
@@ -331,7 +365,7 @@ export function NotificationsDashboardPanel() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-black text-violet-700">اعلان رواج</p>
-                    <h2 id="notification-detail-title" className="mt-1 text-xl font-black leading-8 text-slate-950">
+                    <h2 ref={setDetailHeading} id="notification-detail-title" className="mt-1 text-xl font-black leading-8 text-slate-950">
                       {selected.title}
                     </h2>
                   </div>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { syncMakerNotifications } from "@/lib/notifications/maker-sync";
-import { dbListNotifications, dbMarkNotificationsRead } from "@/lib/data/notifications";
+import { dbListNotifications, dbMarkNotificationsRead, dbRecordNotificationDetailOpen } from "@/lib/data/notifications";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,26 @@ export async function POST(request: Request) {
   if (limited) return limited;
 
   const url = new URL(request.url);
-  const body = (await request.json().catch(() => ({}))) as { ids?: string[]; all?: boolean };
+  const parsed: unknown = await request.json().catch(() => null);
+  const body = (parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}) as {
+    ids?: string[];
+    all?: boolean;
+    action?: unknown;
+    notificationId?: unknown;
+  };
+  if (body.action !== undefined) {
+    const id = body.notificationId;
+    if (body.action !== "detail-opened" || typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) {
+      return NextResponse.json({ ok: false }, { status: 400 });
+    }
+    try {
+      await dbRecordNotificationDetailOpen(userId, id);
+      return new Response(null, { status: 204 });
+    } catch (error) {
+      console.error("/api/me/notifications detail receipt failed", error);
+      return NextResponse.json({ ok: false }, { status: 503 });
+    }
+  }
   const requestedIds = Array.isArray(body.ids) ? body.ids.filter(Boolean) : [];
 
   // برای «خواندن همه» چند حالت را می‌پذیریم تا اگر body در کلاینت/مرورگر درست parse نشد،

@@ -59,7 +59,6 @@ import {
   PRODUCT_FIELD_SELECT_STYLE,
   PRODUCT_FIELD_TEXTAREA_STYLE,
 } from "@/components/creator/product-form-field-styles";
-import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 import {
@@ -953,7 +952,6 @@ function TagEditorCard({
 
 function WizardActions({
   step,
-  canNext,
   missingFields,
   loading,
   onBack,
@@ -965,7 +963,6 @@ function WizardActions({
   showDraft = true,
 }: {
   step: number;
-  canNext: boolean;
   missingFields: string[];
   loading: boolean;
   onBack: () => void;
@@ -977,53 +974,49 @@ function WizardActions({
   showDraft?: boolean;
 }) {
   const isFinal = step === STEPS.length - 1;
-  // Re-arm the tooltip every time a new step loads, so no stale focus/hover
-  // causes a popover to flash before the new step is rendered.
-  const [tooltipReady, setTooltipReady] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setTooltipReady(true), 2000);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const effectiveMissingFields = tooltipReady && !loading ? missingFields : [];
 
   return (
-    <div className={classNames("mt-6 grid gap-3", showDraft ? "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" : "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)]")} dir="rtl">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={step === 0 || loading}
-        className="ravaj-back-link ravaj-back-link--wide h-12 w-full justify-center disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-auto sm:justify-self-start"
-      >
-        <ArrowRight className="h-4 w-4" />
-        بازگشت
-      </button>
-      {showDraft ? (
+    <>
+      {missingFields.length > 0 ? (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-slate-800" dir="rtl">
+          <p className="font-black">{isFinal ? "قبل از ارسال برای بررسی" : "برای رفتن به مرحله بعد"}</p>
+          <ul className="mt-2 list-disc space-y-1 pr-5">
+            {missingFields.map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      <div className={classNames("mt-6 grid gap-3", showDraft ? "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" : "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)]")} dir="rtl">
         <button
           type="button"
-          onClick={onDraft}
-          disabled={loading}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50 sm:h-14 sm:w-auto"
+          onClick={onBack}
+          disabled={step === 0 || loading}
+          className="ravaj-back-link ravaj-back-link--wide h-12 w-full justify-center disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-auto sm:justify-self-start"
         >
-          <Save className="h-5 w-5" />
-          ذخیره پیش‌نویس
+          <ArrowRight className="h-4 w-4" />
+          بازگشت
         </button>
-      ) : null}
-      <RequiredFieldsTooltip
-        missingFields={effectiveMissingFields}
-        disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
-        className="w-full"
-      >
+        {showDraft ? (
+          <button
+            type="button"
+            onClick={onDraft}
+            disabled={loading}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50 sm:h-14 sm:w-auto"
+          >
+            <Save className="h-5 w-5" />
+            ذخیره پیش‌نویس
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={isFinal ? onSubmit : onNext}
-          disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
+          disabled={loading}
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
           {loading ? pendingLabel : isFinal ? finalLabel : "ادامه"}
         </button>
-      </RequiredFieldsTooltip>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -2627,7 +2620,17 @@ type ProductSubmitFormProps = {
 
 export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, editingDraft = false, backHref = "/me?view=products", needSlug: needSlugProp }: ProductSubmitFormProps) {
   const isEditMode = mode === "edit";
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (!isEditMode || !editingDraft) return 0;
+    const saved = { ...INITIAL_FORM, ...initialData };
+    const issues = validateProductSubmission({
+      ...saved,
+      publishMode: "review",
+      shortDescription: normalizeText(saved.shortDescription || saved.tagline),
+      purchaseUrl: "",
+    }, { requirePublicationFields: true });
+    return issues.reduce((first, issue) => Math.min(first, issue.step), STEPS.length - 1);
+  });
   const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map((_, index) => isEditMode && index < 3));
   const [form, setForm] = useState<ProductFormData>(() => ({ ...INITIAL_FORM, ...(initialData ?? {}) }));
   const [submitted, setSubmitted] = useState(false);
@@ -3070,6 +3073,14 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             </div>
           ) : null}
 
+          {(draftSlug || (isEditMode && editingDraft)) ? (
+            <aside aria-label="وضعیت پیش‌نویس" className="mt-5 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-bold leading-7 text-violet-950">
+              <p className="font-black">{draftSlug ? "پیش‌نویس ذخیره شد؛ هنوز ارسال نشده" : "این محصول هنوز پیش‌نویس است"}</p>
+              <p>برای بررسی، مرحله‌های باقی‌مانده را تکمیل کن و «ارسال برای بررسی» را بزن. اگر بعداً برمی‌گردی، از «محصولات من» ادامه بده.</p>
+              {draftSlug ? <Link href={`/creator/products/${encodeURIComponent(draftSlug)}/edit`} className="font-black underline underline-offset-4">باز کردن نسخهٔ ذخیره‌شده</Link> : null}
+            </aside>
+          ) : null}
+
           {error ? (
             <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">
               {error}
@@ -3079,7 +3090,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <WizardActions
             key={step}
             step={step}
-            canNext={canNextStep()}
             missingFields={getActionMissingFields()}
             loading={loading || draftSaving || anyMediaBusy}
             onBack={handleBack}
