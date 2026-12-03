@@ -72,7 +72,7 @@ test("expired uploads keep received files and release empty reservations atomica
   let sessionStatus = "uploading";
   let quotaStatus = "reserved";
   const deps: NonNullable<Parameters<typeof reconcileExpiredUploadSession>[3]> = {
-    acquireUploadFinalizeLock: async () => "test-lock",
+    acquireUploadFinalizeLock: async () => "00000000-0000-4000-8000-000000000001",
     releaseUploadFinalizeLock: async () => { calls.push("unlock"); },
     getUploadSession: async () => session,
     inspectIncomingUpload: async () => file,
