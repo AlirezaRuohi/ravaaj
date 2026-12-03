@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { NOTIFICATION_EVENT_CATALOG } from "@/lib/notifications/catalog";
+import { dbReadUserDeliveryObservations } from "@/lib/data/notifications";
 
 export const dynamic = "force-dynamic";
 const MANAGE_PERMISSION = "settings.manage";
@@ -60,6 +61,11 @@ export async function GET(){
     }),
     prisma.backgroundJob.count({where:{type:"notification.dispatch",status:{in:["queued","running"]}}}),
   ]);
+  const userDeliveries = deliveries.flatMap((row) =>
+    row.channel === "in_app" && row.recipientType === "USER" && row.userId
+      ? [{ id: row.id, userId: row.userId }] : [],
+  );
+  const observations = await dbReadUserDeliveryObservations(userDeliveries);
   const global:Record<string,boolean>={in_app:true,email:true,push:true,sms:false};
   for(const channel of ["in_app","email","push","sms"]){
     const row=policies.find((item)=>item.eventType==="*"&&item.channel===channel);
@@ -78,6 +84,7 @@ export async function GET(){
       nextAttemptAt:row.nextAttemptAt.toISOString(),createdAt:row.createdAt.toISOString(),lastError:row.lastError,
       acceptedAt:row.acceptedAt?.toISOString()??null,deliveredAt:row.deliveredAt?.toISOString()??null,providerMessageId:row.providerMessageId,
       entityType:row.event.entityType,entityId:row.event.entityId,
+      observation:observations.get(row.id)??null,
     })),
     smsLocked:true,
   });
