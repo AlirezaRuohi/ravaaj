@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { saveMediaUpload } from "@/lib/admin/media-management";
 import { isProductionRuntime } from "@/lib/media/public-url";
-import { publicBlobToken } from "@/lib/media/blob-config";
+import { privateBlobCommandOptions, publicBlobToken } from "@/lib/media/blob-config";
+import { reconcileExpiredUploadsForUser } from "@/lib/media/open-uploads";
 import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import {
@@ -92,13 +93,14 @@ export async function POST(req: Request) {
     }
   }
 
+  if (privateBlobCommandOptions()) await reconcileExpiredUploadsForUser(userId);
   const quota = await reserveMediaUploadQuota({
     userId,
     ipAddress,
     bytes: file.size,
   });
   if (!quota.ok) {
-    return json({ ok: false, message: quota.message }, { status: quota.status });
+    return json({ ok: false, code: quota.code, message: quota.message }, { status: quota.status });
   }
 
   const payload = {

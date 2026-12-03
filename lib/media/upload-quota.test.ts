@@ -9,6 +9,7 @@ type QuotaTransaction = Parameters<typeof reserveMediaUploadQuotaInTransaction>[
 
 function fakeQuotaTransaction(options: {
   existingSystemFiles?: number;
+  openUserUploads?: number;
   systemFileLimit?: number;
   userDayBytes?: number;
 } = {}) {
@@ -25,7 +26,7 @@ function fakeQuotaTransaction(options: {
       },
       count: async () => {
         countCalls += 1;
-        return countCalls === 1 ? 0 : (options.existingSystemFiles ?? 5);
+        return countCalls === 1 ? (options.openUserUploads ?? 0) : (options.existingSystemFiles ?? 5);
       },
       create: async ({ data }: { data: {
         reservationKey: string;
@@ -83,6 +84,17 @@ test("per-user daily byte quota still protects uploads", async () => {
     reserveMediaUploadQuotaInTransaction(fake.tx, input),
     (error: unknown) =>
       error instanceof MediaQuotaDeniedError && /سهمیه روزانه رسانه/.test(error.message),
+  );
+  assert.equal(fake.created(), 0);
+});
+
+test("an exhausted concurrent quota exposes a dedicated error code", async () => {
+  const fake = fakeQuotaTransaction({ openUserUploads: Number.MAX_SAFE_INTEGER });
+  await assert.rejects(
+    reserveMediaUploadQuotaInTransaction(fake.tx, input),
+    (error: unknown) => error instanceof MediaQuotaDeniedError
+      && error.code === "open_upload_limit"
+      && error.message === "سقف آپلود هم‌زمان پر شده",
   );
   assert.equal(fake.created(), 0);
 });

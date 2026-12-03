@@ -2,7 +2,16 @@
 import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
-import { uploadManagedMedia, type ManagedUploadOptions } from "@/lib/media/client-upload";
+import {
+  canRetryManagedMediaUpload,
+  cancelManagedMediaUpload,
+  fetchOpenManagedUploads,
+  resumeManagedMediaUpload,
+  uploadManagedMedia,
+  type ManagedUploadOptions,
+  type OpenManagedUpload,
+  type OpenManagedUploadState,
+} from "@/lib/media/client-upload";
 import { GalleryBatchUploadToast, type GalleryUploadBatch, type GalleryUploadItemStatus } from "@/components/creator/GalleryBatchUploadToast";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -91,6 +100,12 @@ const INITIAL_MEDIA_BUSY: ProductMediaBusy = {
   docs: false,
 };
 
+class OpenUploadLimitError extends Error {
+  constructor(readonly openUploads?: OpenManagedUploadState) {
+    super("سقف آپلود هم‌زمان پر شده");
+  }
+}
+
 async function uploadToServer(
   file: File,
   kind: "image" | "video" | "document",
@@ -108,8 +123,16 @@ async function uploadToServer(
   } catch {
     throw new Error("اتصال آپلود برقرار نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
   }
-  const data = (await res.json().catch(() => ({}))) as { url?: unknown; name?: unknown; code?: unknown };
+  const data = (await res.json().catch(() => ({}))) as {
+    url?: unknown;
+    name?: unknown;
+    code?: unknown;
+    openUploads?: OpenManagedUploadState;
+  };
   if (!res.ok) {
+    if (data.code === "open_upload_limit") {
+      throw new OpenUploadLimitError(data.openUploads);
+    }
     const message = res.status === 401 || res.status === 403
       ? "برای آپلود، دوباره وارد حساب کاربری خود شو."
       : res.status === 413
@@ -1769,6 +1792,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
   const docsInputRef = useRef<HTMLInputElement>(null);
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
   const [galleryBatch, setGalleryBatch] = useState<GalleryUploadBatch | null>(null);
+  const [openUploads, setOpenUploads] = useState<OpenManagedUploadState | null>(null);
+  const [managingUpload, setManagingUpload] = useState(false);
   const gallerySequenceRef = useRef(0);
   const activeUploadsRef = useRef(new Set<ProductMediaKind>());
 
@@ -1805,6 +1830,85 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     });
   }
 
+  async function showOpenUploads(error: unknown) {
+    if (!(error instanceof OpenUploadLimitError)) return false;
+    const open = error.openUploads ?? await fetchOpenManagedUploads().catch(() => null);
+    setOpenUploads({ atCapacity: true, uploads: open?.uploads ?? [] });
+    return true;
+  }
+
+  async function manageUpload(upload: OpenManagedUpload, action: "resume" | "cancel") {
+    if (managingUpload) return;
+    const field = action === "resume" && upload.temporaryOwner && Object.hasOwn(INITIAL_MEDIA_BUSY, upload.usage)
+      ? upload.usage as ProductMediaKind
+      : null;
+    if (field && !beginUpload(field)) return;
+    setManagingUpload(true);
+    try {
+      const response = await (action === "resume"
+        ? resumeManagedMediaUpload(upload)
+        : cancelManagedMediaUpload(upload.sessionId));
+      const data = (await response.json().catch(() => ({}))) as {
+        message?: unknown;
+        url?: unknown;
+        name?: unknown;
+      };
+      if (!response.ok) {
+        throw new Error(typeof data.message === "string" ? data.message : "تغییر وضعیت آپلود انجام نشد.");
+      }
+      if (action === "resume" && response.status === 202) {
+        showDashboardToast({
+          type: "info",
+          title: "پردازش آپلود هنوز ادامه دارد",
+          description: typeof data.message === "string" ? data.message : "می‌توانی بعداً دوباره وضعیت فایل را بررسی کنی.",
+        });
+        return;
+      }
+      if (field) {
+        if (typeof data.url !== "string") {
+          throw new Error("نشانی فایل تکمیل‌شده دریافت نشد.");
+        }
+        const url = data.url;
+        const name = typeof data.name === "string" ? data.name : upload.fileName;
+        setForm((current) => {
+          switch (field) {
+            case "icon":
+              return { ...current, iconImageUrl: url, iconImageName: name };
+            case "cover":
+              return { ...current, coverImageUrl: url, coverImageName: name };
+            case "gallery":
+              if (current.galleryUrls.includes(url) || current.galleryUrls.length >= 10) return current;
+              return {
+                ...current,
+                galleryUrls: [...current.galleryUrls, url],
+                galleryNames: [...current.galleryNames, name],
+              };
+            case "video":
+              return { ...current, videoFileUrl: url };
+            default:
+              return current;
+          }
+        });
+      }
+      setOpenUploads((current) => current && {
+        ...current,
+        atCapacity: false,
+        uploads: current.uploads.filter((item) => item.sessionId !== upload.sessionId),
+      });
+      const refreshed = await fetchOpenManagedUploads().catch(() => null);
+      if (refreshed) setOpenUploads(refreshed);
+    } catch (error) {
+      showDashboardToast({
+        type: "error",
+        title: "تغییر وضعیت آپلود ناموفق بود",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      if (field) endUpload(field);
+      setManagingUpload(false);
+    }
+  }
+
   async function uploadIcon(file?: File) {
     if (!file) return;
     const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.icon);
@@ -1817,7 +1921,9 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       const data = await uploadToServer(file, "image", "icon");
       setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
     } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
+      if (!await showOpenUploads(error)) {
+        showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
+      }
     } finally {
       endUpload("icon");
     }
@@ -1835,7 +1941,9 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       const data = await uploadToServer(file, "image", "cover");
       setForm((current) => ({ ...current, coverImageUrl: data.url, coverImageName: data.name || file.name }));
     } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
+      if (!await showOpenUploads(error)) {
+        showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
+      }
     } finally {
       endUpload("cover");
     }
@@ -1891,7 +1999,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             galleryNames: [...current.galleryNames, data.name || file.name].slice(0, 10),
           }));
           updateItem(index, "success");
-        } catch {
+        } catch (error) {
+          await showOpenUploads(error);
           updateItem(index, "failed");
         }
       }
@@ -1915,7 +2024,9 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       const data = await uploadToServer(file, "video", "video");
       setForm((current) => ({ ...current, videoFileUrl: data.url }));
     } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
+      if (!await showOpenUploads(error)) {
+        showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
+      }
     } finally {
       endUpload("video");
     }
@@ -1936,7 +2047,9 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
         documents: [...current.documents, ...uploaded.map((item, index) => ({ name: item.name || files[index]?.name || mediaFileNameFromUrl(item.url), url: item.url }))],
       }));
     } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "فایل‌ها آپلود نشد." });
+      if (!await showOpenUploads(error)) {
+        showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "فایل‌ها آپلود نشد." });
+      }
     } finally {
       endUpload("docs");
     }
@@ -1944,6 +2057,44 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
 
   return (
     <div className="space-y-5" dir="rtl">
+      {openUploads && (
+        <section className="rounded-[1.6rem] border border-violet-100 bg-violet-50/20 p-4 sm:p-5" aria-labelledby="product-open-uploads">
+          <div className="flex items-start justify-between gap-3">
+            <h4 id="product-open-uploads" className="text-sm font-black text-slate-950" role="status">
+              {openUploads.atCapacity ? "سقف آپلود هم‌زمان پر شده" : "می‌توانی دوباره فایل انتخاب کنی"}
+            </h4>
+            <button type="button" aria-label="بستن فهرست آپلودهای باز" disabled={managingUpload} onClick={() => setOpenUploads(null)}
+              className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-slate-500 hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-50">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {openUploads.atCapacity && !openUploads.uploads.length && (
+            <p className="mt-2 text-xs leading-6 text-slate-600">پس از پایان آپلودهای فعال دوباره تلاش کن.</p>
+          )}
+          {openUploads.uploads.length > 0 && (
+            <ul className="mt-2 divide-y divide-violet-100">
+              {openUploads.uploads.map((upload) => {
+                const canResume = upload.canResume || canRetryManagedMediaUpload(upload.sessionId);
+                return (
+                  <li key={upload.sessionId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                    <bdi className="min-w-0 flex-1 break-all text-xs font-bold text-slate-700">{upload.fileName}</bdi>
+                    {canResume && (
+                      <button type="button" disabled={managingUpload} onClick={() => void manageUpload(upload, "resume")}
+                        className="min-h-9 cursor-pointer rounded-xl bg-violet-100 px-3 text-xs font-black text-violet-700 hover:bg-violet-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-50">
+                        ادامه
+                      </button>
+                    )}
+                    <button type="button" disabled={managingUpload} onClick={() => void manageUpload(upload, "cancel")}
+                      className="min-h-9 cursor-pointer rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-slate-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-50">
+                      لغو
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
       <GalleryBatchUploadToast
         batch={galleryBatch}
         onDismiss={() => setGalleryBatch(null)}

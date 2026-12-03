@@ -37,6 +37,33 @@ function json(data: unknown, init?: ResponseInit) {
   });
 }
 
+function terminalUploadResponse(session: SecureUploadSession) {
+  if (session.status === "completed" && session.result) {
+    return json(session.result, { status: 200 });
+  }
+  if (session.status === "rejected") {
+    return json(
+      {
+        ok: false,
+        code: session.error?.code ?? "rejected",
+        message: session.error?.message ?? "این آپلود رد یا لغو شده است.",
+      },
+      { status: 410 },
+    );
+  }
+  if (session.status === "failed") {
+    return json(
+      {
+        ok: false,
+        code: "processing_failed",
+        message: session.error?.message ?? "پردازش فایل ناموفق بود.",
+      },
+      { status: 422 },
+    );
+  }
+  return null;
+}
+
 async function deleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
   try {
     await del(pathname, { ...auth });
@@ -428,30 +455,8 @@ export async function finalizeManagedUpload(
       { status: 404 },
     );
   }
-  if (initialSession.status === "completed" && initialSession.result) {
-    return json(initialSession.result, { status: 200 });
-  }
-  if (initialSession.status === "rejected") {
-    return json(
-      {
-        ok: false,
-        code: initialSession.error?.code ?? "rejected",
-        message:
-          initialSession.error?.message ?? "این آپلود رد یا لغو شده است.",
-      },
-      { status: 410 },
-    );
-  }
-  if (initialSession.status === "failed") {
-    return json(
-      {
-        ok: false,
-        code: "processing_failed",
-        message: initialSession.error?.message ?? "پردازش فایل ناموفق بود.",
-      },
-      { status: 422 },
-    );
-  }
+  const initialResponse = terminalUploadResponse(initialSession);
+  if (initialResponse) return initialResponse;
 
   const lock = await acquireUploadFinalizeLock(sessionId);
   if (!lock) {
@@ -473,9 +478,8 @@ export async function finalizeManagedUpload(
         { status: 404 },
       );
     }
-    if (session.status === "completed" && session.result) {
-      return json(session.result, { status: 200 });
-    }
+    const terminalResponse = terminalUploadResponse(session);
+    if (terminalResponse) return terminalResponse;
 
     const privateBlobOptions = requirePrivateBlobCommandOptions();
     if (session.metadata.kind === "image") {

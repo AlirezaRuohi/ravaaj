@@ -15,10 +15,13 @@ import {
   parseSecureClientUploadPayload,
 } from "@/lib/media/upload-request";
 import {
+  acquireUploadFinalizeLock,
   createOrGetUploadSession,
   markUploadSessionUploading,
   markUploadSessionUploaded,
+  releaseUploadFinalizeLock,
 } from "@/lib/media/upload-session";
+import { reconcileExpiredUploadsForUser, UPLOAD_TOKEN_TTL_MS } from "@/lib/media/open-uploads";
 import { assertMediaUploadAllowed } from "@/lib/media/capabilities";
 import {
   authorizeUploadToken,
@@ -28,6 +31,12 @@ import { getClientIp, consumeRateLimit } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 65536;
+
+class UploadAuthorizationError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -149,46 +158,57 @@ export async function POST(request: Request) {
           throw new Error(`UPLOAD_REJECTED:${capability.message}`);
         }
 
-        const validUntil = Date.now() + 15 * 60 * 1_000;
-        const authorized = await authorizeUploadToken({
-          createSession: () =>
-            createOrGetUploadSession({
-              id: parsed.data.sessionId,
+        await reconcileExpiredUploadsForUser(userId);
+        const { sessionId, mimeType, expectedBytes, originalName, metadata } = parsed.data;
+        const lock = await acquireUploadFinalizeLock(sessionId);
+        if (!lock) {
+          throw new UploadAuthorizationError("این آپلود در حال پردازش است. کمی بعد دوباره تلاش کن.", 409);
+        }
+        try {
+          const validUntil = Date.now() + UPLOAD_TOKEN_TTL_MS;
+          const authorized = await authorizeUploadToken({
+            createSession: () => createOrGetUploadSession({
+              id: sessionId,
               userId,
               ipAddress: getClientIp(request),
               pathname,
-              originalName: parsed.data.originalName,
-              mimeType: parsed.data.mimeType,
-              expectedBytes: parsed.data.expectedBytes,
-              metadata: parsed.data.metadata,
+              originalName,
+              mimeType,
+              expectedBytes,
+              metadata,
             }),
-          issueToken: () =>
-            issueSignedToken({
+            issueToken: () => issueSignedToken({
               ...privateBlobOptions,
               pathname,
               operations: ["put"],
-              allowedContentTypes: [parsed.data.mimeType],
-              maximumSizeInBytes: parsed.data.expectedBytes,
+              allowedContentTypes: [mimeType],
+              maximumSizeInBytes: expectedBytes,
               validUntil,
             }),
-          markUploading: markUploadSessionUploading,
-        });
-        if (!authorized.ok) {
-          throw new Error(`UPLOAD_REJECTED:${authorized.message}`);
+            markUploading: async (id) => {
+              if (!await markUploadSessionUploading(id)) {
+                throw new UploadAuthorizationError("آپلود قبلاً به مرحله بعد رسیده است.", 409);
+              }
+            },
+          });
+          if (!authorized.ok) {
+            throw new UploadAuthorizationError(authorized.message, authorized.status, authorized.code);
+          }
+          return {
+            token: authorized.token,
+            urlOptions: {
+              allowedContentTypes: [mimeType],
+              maximumSizeInBytes: expectedBytes,
+              validUntil,
+              addRandomSuffix: false,
+              allowOverwrite: false,
+              cacheControlMaxAge: 60,
+              tokenPayload: JSON.stringify({ sessionId }),
+            },
+          };
+        } finally {
+          await releaseUploadFinalizeLock(sessionId, lock);
         }
-
-        return {
-          token: authorized.token,
-          urlOptions: {
-            allowedContentTypes: [parsed.data.mimeType],
-            maximumSizeInBytes: parsed.data.expectedBytes,
-            validUntil,
-            addRandomSuffix: false,
-            allowOverwrite: false,
-            cacheControlMaxAge: 60,
-            tokenPayload: JSON.stringify({ sessionId: parsed.data.sessionId }),
-          },
-        };
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
         let sessionId = "";
@@ -217,6 +237,9 @@ export async function POST(request: Request) {
     });
     return json(result);
   } catch (error) {
+    if (error instanceof UploadAuthorizationError) {
+      return json({ code: error.code, error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : String(error);
     if (message === "AUTH_REQUIRED") {
       return json({ error: "برای آپلود ابتدا وارد شو." }, { status: 401 });
