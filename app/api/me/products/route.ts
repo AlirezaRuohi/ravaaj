@@ -70,10 +70,10 @@ export async function GET(request: Request) {
 
     resolvedWorkspaceId = activeMembership.workspace.id;
     rows = await prisma.product.findMany({
-      where: { ...(selectedSlug ? { slug: selectedSlug } : {}), status: { not: ReviewStatus.removed }, OR: [
+      where: { status: { not: ReviewStatus.removed }, OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
         ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
-      ] },
+      ], ...(selectedSlug ? { slug: selectedSlug } : {}) },
       orderBy: { createdAt: "desc" },
       select: legacyMyProductSelect,
     });
@@ -87,7 +87,7 @@ export async function GET(request: Request) {
     }
     console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
     rows = await prisma.product.findMany({
-      where: { ...(selectedSlug ? { slug: selectedSlug } : {}), creatorId: userId, status: { not: ReviewStatus.removed } },
+      where: { creatorId: userId, status: { not: ReviewStatus.removed }, ...(selectedSlug ? { slug: selectedSlug } : {}) },
       orderBy: { createdAt: "desc" },
       select: legacyMyProductSelect,
     });

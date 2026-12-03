@@ -50,6 +50,8 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { dashboardViewUrl, goToDashboardView, updateDashboardQuery } from "@/lib/dashboard/navigation";
 import { DashboardRequestError, dashboardFetch, fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { safeNotificationActionHref } from "@/lib/notifications/action-href";
+import { recordNotificationActionClick } from "@/lib/notifications/observation-client";
 import { emojiFor } from "@/lib/emoji-icon";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
@@ -5589,9 +5591,9 @@ function DashboardTopbar({
     .filter((item) => !item.read)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const publishNotificationSnapshot = useCallback((items: TopbarNotif[], count: number, force = false) => {
+  const publishNotificationSnapshot = useCallback((items: TopbarNotif[], count: number) => {
     const signature = `${count}:${items.map((item) => item.id).join(",")}`;
-    if (!force && notifSignatureRef.current === signature) return;
+    if (notifSignatureRef.current === signature) return;
     notifSignatureRef.current = signature;
     emitNotificationSync({ notifications: items, unread: count });
   }, []);
@@ -5613,11 +5615,6 @@ function DashboardTopbar({
       });
   }, [publishNotificationSnapshot]);
 
-  const notifyNotificationsChanged = (items = notifs, count = unread) => {
-    publishNotificationSnapshot(items, count, true);
-    window.dispatchEvent(new Event("ravaj:notifications-changed"));
-  };
-
   useEffect(() => {
     let active = true;
     const load = () => {
@@ -5635,29 +5632,18 @@ function DashboardTopbar({
     };
   }, [loadNotifications]);
 
-  const openNotif = async (n: TopbarNotif) => {
-    const nextNotifs = notifs.filter((x) => x.id !== n.id);
-    const nextUnread = Math.max(0, unread - (n.read ? 0 : 1));
-    setNotifs(nextNotifs);
-    setUnread(nextUnread);
-    publishNotificationSnapshot(nextNotifs, nextUnread, true);
-    dashboardFetch("/api/me/notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ ids: [n.id] }),
-    })
-      .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
-      .catch(() => {});
+  const openNotif = (n: TopbarNotif) => {
+    const actionHref = safeNotificationActionHref(n.targetHref);
+    if (actionHref) recordNotificationActionClick(n.id);
 
     const view = notificationViewKey(n);
-    const paymentDashboardHref = dashboardPaymentNotificationHref(n.targetHref);
+    const paymentDashboardHref = dashboardPaymentNotificationHref(actionHref);
     if (paymentDashboardHref) {
       window.location.assign(paymentDashboardHref);
       return;
     }
-    if (n.targetHref?.startsWith("/") && !n.targetHref.startsWith("//")) {
-      navigateDashboardDestination(n.targetHref, router.push);
+    if (actionHref) {
+      navigateDashboardDestination(actionHref, router.push);
       return;
     }
 
@@ -5794,7 +5780,7 @@ function DashboardTopbar({
                       <div className="min-w-0">
                         <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
                         <p className="mt-0.5 text-[11px] font-bold text-slate-500">
-                          {unread > 0 ? `${toFa(unread)} اعلان خوانده‌نشده` : "همه را خوانده‌ای ✓"}
+                          {unread > 0 ? `${toFa(unread)} اعلان علامت‌نخورده` : "اعلان علامت‌نخورده‌ای نداری"}
                         </p>
                       </div>
                     </div>

@@ -745,6 +745,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "اختیاری؛ فقط همین محصول از فهرست قابل مدیریت برگردد.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -764,6 +772,99 @@
           },
           "403": {
             "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/product-submission-events": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "ثبت رویدادهای فرم ثبت محصول",
+        "operationId": "recordProductSubmissionFormEvent",
+        "description": "رویدادهای شمارشی فرم را برای گزارش ریزش ذخیره می‌کند. شناسهٔ تصادفی نشست، مرحله و نام فیلدهای اعتبارسنجی مجازند؛ محتوای فرم، شناسهٔ کاربر و اطلاعات تماس ثبت نمی‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sessionKey",
+                  "event",
+                  "mode"
+                ],
+                "properties": {
+                  "sessionKey": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "شناسهٔ تصادفی نسخهٔ ۴ برای یک بار باز شدن فرم"
+                  },
+                  "event": {
+                    "type": "string",
+                    "enum": [
+                      "form_started",
+                      "step_viewed",
+                      "draft_resumed",
+                      "draft_saved",
+                      "submit_attempted",
+                      "validation_blocked",
+                      "submitted"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "draft",
+                      "correction"
+                    ]
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3,
+                    "description": "برای step_viewed الزامی است"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "فقط برای validation_blocked؛ نام فیلدهای شناخته‌شده، بدون مقدار آنها"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "رویداد ثبت شد"
+          },
+          "400": {
+            "description": "رویداد معتبر نیست"
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "درخواست از مبدأ پذیرفته‌شده نیست"
+          },
+          "413": {
+            "description": "حجم داده بیش از حد مجاز است"
+          },
+          "429": {
+            "description": "محدودیت نرخ درخواست"
+          },
+          "503": {
+            "description": "ثبت رویداد موقتاً در دسترس نیست"
           }
         }
       }

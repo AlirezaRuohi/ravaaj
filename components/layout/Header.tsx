@@ -1063,6 +1063,7 @@ export default function RavajHeader({
                       <button
                         type="button"
                         onClick={() => void markAllHeaderNotificationsRead()}
+                        aria-label="علامت‌گذاری همه اعلان‌ها به‌عنوان خوانده‌شده"
                         disabled={notificationMarkAllBusy || Boolean(notificationBusyId) || unread === 0}
                         className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-black text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
                       >
