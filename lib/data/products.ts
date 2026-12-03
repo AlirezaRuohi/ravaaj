@@ -1252,6 +1252,13 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
           allowSupport: input.allowSupport ?? false,
         },
         publishMode: input.publishMode || "review",
+        ...(options.status === ReviewStatus.draft ? {
+          firstSavedAsDraftAt: new Date().toISOString(),
+          draftPublicationBlockers: validateProductSubmission(
+            { ...input, publishMode: "review" },
+            { requirePublicationFields: true },
+          ).map(({ field }) => field),
+        } : {}),
         scheduledAt: input.scheduledAt || "",
         needSlug: needSlug || "",
         publicationConsent: input.acceptedTerms === true
@@ -1347,9 +1354,22 @@ export async function dbUpdateProduct(
   if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as Prisma.InputJsonValue; meta.tags = data.tags; }
   if (typeof fields.publishMode === "string") {
     meta.publishMode = fields.publishMode;
-    if (fields.publishMode === "draft") data.status = ReviewStatus.draft;
+    if (fields.publishMode === "draft") {
+      data.status = ReviewStatus.draft;
+      // Record only validator field codes from full wizard saves, not field contents.
+      if (p.status === ReviewStatus.draft && typeof fields.acceptedTerms === "boolean" && typeof fields.name === "string") {
+        meta.draftPublicationBlockers = validateProductSubmission(
+          { ...fields, publishMode: "review" },
+          { requirePublicationFields: true },
+        ).map(({ field }) => field);
+      }
+    }
     if (fields.publishMode === "review" || fields.publishMode === "scheduled") {
       data.status = ReviewStatus.pending_review;
+      if (p.status === ReviewStatus.draft) {
+        meta.submittedFromDraftAt = new Date().toISOString();
+        delete meta.draftPublicationBlockers;
+      }
       if (fields.acceptedTerms === true) {
         meta.publicationConsent = { version: PRODUCT_PUBLICATION_TERMS_VERSION, acceptedAt: new Date().toISOString() };
       }

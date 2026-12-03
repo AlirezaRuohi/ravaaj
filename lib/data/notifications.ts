@@ -196,6 +196,13 @@ export async function dbListNotifications(
   };
 }
 
+export async function dbRecordNotificationDetailOpen(userId: string, id: string) {
+  await prisma.notification.updateMany({
+    where: { userId, id, firstDetailOpenedAt: null },
+    data: { firstDetailOpenedAt: new Date() },
+  });
+}
+
 export async function dbMarkNotificationsRead(userId: string, ids?: string[]) {
   await prisma.notification.updateMany({
     where: { userId, read: false, ...(ids && ids.length ? { id: { in: ids } } : {}) },
