@@ -1,12 +1,14 @@
-import { del, list } from "@vercel/blob";
+import { BlobNotFoundError, del, list } from "@vercel/blob";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
+import { reconcileExpiredUploadSession } from "@/lib/media/open-uploads";
 import {
   abortUploadSession,
   acquireUploadFinalizeLock,
   getUploadSession,
   listStaleUploadSessionIds,
   releaseUploadFinalizeLock,
+  UPLOAD_SESSION_TTL_MS,
 } from "@/lib/media/upload-session";
 import {
   INCOMING_BLOB_PREFIX,
@@ -72,6 +74,11 @@ export async function sweepIncomingMedia(options: {
       if (sessionId && !lifecycleLock) continue;
 
       try {
+        const session = sessionId ? await getUploadSession(sessionId) : null;
+        if (
+          session && !["completed", "rejected", "failed"].includes(session.status) &&
+          session.createdAt + UPLOAD_SESSION_TTL_MS > Date.now()
+        ) continue;
         let deleted = false;
         try {
           await del(blob.pathname, { ...privateBlobOptions });
@@ -84,7 +91,6 @@ export async function sweepIncomingMedia(options: {
         // Never release a reservation while the corresponding orphan still
         // occupies Storage. A later sweep will retry the delete first.
         if (deleted && sessionId && lifecycleLock) {
-          const session = await getUploadSession(sessionId);
           if (session && session.status !== "completed") {
             if (
               await abortUploadSession(sessionId, { lifecycleLock })
@@ -124,14 +130,27 @@ export async function sweepIncomingMedia(options: {
         continue;
       }
       if (session.status === "completed") continue;
+      if (
+        session.createdAt + UPLOAD_SESSION_TTL_MS > Date.now() &&
+        !["rejected", "failed"].includes(session.status)
+      ) {
+        try {
+          if (await reconcileExpiredUploadSession(sessionId, session.userId, lifecycleLock)) {
+            releasedSessions += 1;
+          }
+        } catch (error) {
+          deleteFailures += 1;
+          console.warn("Incoming sweep could not verify the expired upload", error);
+        }
+        continue;
+      }
 
       let deletedOrAbsent = false;
       try {
         await del(session.pathname, { ...privateBlobOptions });
         deletedOrAbsent = true;
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (/404|not found/i.test(message)) {
+        if (error instanceof BlobNotFoundError) {
           deletedOrAbsent = true;
         } else {
           deleteFailures += 1;

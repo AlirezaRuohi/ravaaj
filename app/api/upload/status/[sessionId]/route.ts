@@ -4,6 +4,7 @@ import { getUploadSession } from "@/lib/media/upload-session";
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
 import { finalizeManagedUpload } from "@/lib/media/finalize-upload";
 import { recoverStaleUploadSession } from "@/lib/media/upload-recovery";
+import { reconcileExpiredUploadSession, uploadIsAwaitingExpiredGrant } from "@/lib/media/open-uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,9 +23,18 @@ export async function GET(
   if (!isValidUploadSessionId(sessionId)) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
-  const found = await getUploadSession(sessionId);
+  let found = await getUploadSession(sessionId);
   if (!found || found.userId !== userId) {
     return NextResponse.json({ ok: false }, { status: 404 });
+  }
+  if (uploadIsAwaitingExpiredGrant(found)) {
+    try {
+      await reconcileExpiredUploadSession(sessionId, userId);
+      const refreshed = await getUploadSession(sessionId);
+      if (refreshed?.userId === userId) found = refreshed;
+    } catch (error) {
+      console.warn("The expired upload could not be checked", error);
+    }
   }
 
   const recovered = await recoverStaleUploadSession(found, {

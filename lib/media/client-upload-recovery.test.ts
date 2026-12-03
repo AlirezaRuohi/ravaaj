@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { afterEach, beforeEach, test } from "node:test";
 import { listPendingManagedUploads, uploadManagedMedia } from "./client-upload";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
 const originalNodeEnv = process.env.NODE_ENV;
 const sessionId = "123e4567-e89b-42d3-a456-426614174000";
 const storageKey = "rawag-pending-media-uploads-v2";
@@ -27,6 +30,10 @@ beforeEach(() => {
       dispatchEvent: () => true,
     },
   });
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: { href: "https://example.test/products/new" },
+  });
   globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url === "/api/upload/capabilities") {
@@ -41,6 +48,8 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
   else Reflect.deleteProperty(globalThis, "window");
+  if (originalLocation) Object.defineProperty(globalThis, "location", originalLocation);
+  else Reflect.deleteProperty(globalThis, "location");
   if (originalNodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
   else Reflect.set(process.env, "NODE_ENV", originalNodeEnv);
 });
@@ -126,4 +135,49 @@ test("polling a retryable recovery error exits without deleting the pending uplo
   assert.equal(response.status, 503);
   assert.equal(polls, 2);
   assert.equal(listPendingManagedUploads()[0]?.sessionId, sessionId);
+});
+
+test("a discarded Blob SDK error is reported as a concurrent limit only when the account is at capacity", async (t) => {
+  const form = pendingForm();
+  storage.delete(storageKey);
+
+  // In Node the Blob SDK uses Undici directly, not globalThis.fetch.
+  // Serve a real local presign response and assert the SDK reached it.
+  const presign: Array<{ method?: string; url?: string }> = [];
+  const server = createServer((request, response) => {
+    presign.push({ method: request.method, url: request.url });
+    request.resume();
+    response.writeHead(429, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "open_upload_limit" }));
+  });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: { href: `http://127.0.0.1:${address.port}/products/new` },
+  });
+
+  const open = { atCapacity: true, uploads: [{ sessionId, fileName: "earlier.png" }] };
+  respond = async (url) => {
+    assert.equal(url, "/api/upload/open");
+    return Response.json(open);
+  };
+  const response = await uploadManagedMedia(form);
+  assert.equal(response.status, 429);
+  assert.deepEqual((await response.json()).openUploads, open);
+  assert.deepEqual(listPendingManagedUploads(), []);
+  assert.deepEqual(presign, [{ method: "POST", url: "/api/upload/client" }]);
+
+  // The presign error alone is not proof that concurrent quota is exhausted.
+  open.atCapacity = false;
+  const retry = await uploadManagedMedia(form);
+  assert.equal(retry.status, 503);
+  assert.equal((await retry.json()).retryable, true);
+  assert.equal(listPendingManagedUploads().length, 1);
 });
