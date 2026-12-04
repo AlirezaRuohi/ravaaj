@@ -39,55 +39,47 @@ export async function GET(request: Request) {
     }
 
     const workspaceId = membership.workspace.id;
-    const [publisher, canManageContent] = await Promise.all([
-      resolvePublisherIdentity(workspaceId),
-      Promise.resolve(canManageWorkspaceContent(membership.role)),
-    ]);
-
-    let content = null;
-    let contentError: string | null = null;
-    if (canManageContent) {
-      try {
-        content = await loadDashboardOverviewContent({
+    const canManageContent = canManageWorkspaceContent(membership.role);
+    const contentTask = canManageContent
+      ? loadDashboardOverviewContent({
           workspaceId,
           workspaceType: membership.workspace.type,
           userId,
-        });
-      } catch (error) {
-        logServerError("dashboard_overview_content_failed", error, { workspaceId });
-        contentError = "اطلاعات محصولات و اقدام‌های این هویت دریافت نشد. دوباره تلاش کن.";
-      }
-    }
+        })
+          .then((content) => ({ content, contentError: null }))
+          .catch((error: unknown) => {
+            logServerError("dashboard_overview_content_failed", error, { workspaceId });
+            return {
+              content: null,
+              contentError: "اطلاعات محصولات و اقدام‌های این هویت دریافت نشد. دوباره تلاش کن.",
+            };
+          })
+      : { content: null, contentError: null };
 
-    let plan:
-      | {
-          ok: true;
-          key: string;
-          name: string;
-          isPlus: boolean;
-          usage: Awaited<ReturnType<typeof getWorkspaceQuotaUsage>>;
-        }
-      | { ok: false; message: string };
-
-    try {
-      const [entitlementState, usage] = await Promise.all([
-        getWorkspaceEntitlementState(workspaceId),
-        getWorkspaceQuotaUsage(workspaceId),
-      ]);
-      plan = {
-        ok: true,
+    const planTask = Promise.all([
+      getWorkspaceEntitlementState(workspaceId),
+      getWorkspaceQuotaUsage(workspaceId),
+    ])
+      .then(([entitlementState, usage]) => ({
+        ok: true as const,
         key: entitlementState.plan.key,
         name: entitlementState.plan.name,
         isPlus: entitlementState.plan.key === "pro",
         usage,
-      };
-    } catch (error) {
-      logServerError("dashboard_overview_plan_usage_failed", error, { workspaceId });
-      plan = {
-        ok: false,
-        message: "اطلاعات پلن و مصرف امکانات دریافت نشد. دوباره تلاش کن.",
-      };
-    }
+      }))
+      .catch((error: unknown) => {
+        logServerError("dashboard_overview_plan_usage_failed", error, { workspaceId });
+        return {
+          ok: false as const,
+          message: "اطلاعات پلن و مصرف امکانات دریافت نشد. دوباره تلاش کن.",
+        };
+      });
+
+    const [publisher, { content, contentError }, plan] = await Promise.all([
+      resolvePublisherIdentity(workspaceId),
+      contentTask,
+      planTask,
+    ]);
 
     return noStore({
       ok: true,

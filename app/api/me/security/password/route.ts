@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { readUserPasswordCredentialState } from "@/lib/auth/user-password-compat";
 import {
@@ -56,6 +57,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ ok: false, message: "درخواست از نشانی معتبر رواج ارسال نشده است." }, { status: 403 });
+  }
   const userId = await getSessionUserId();
   if (!userId) return unauthorized();
   const limited = await authenticatedWriteRateLimit("account-password", userId, { limit: 10, windowSeconds: 15 * 60 });
@@ -131,6 +135,9 @@ export async function POST(request: Request) {
     }
     if (error instanceof Error && error.message === "PASSWORD_CREDENTIAL_NOT_FOUND") {
       return NextResponse.json({ ok: false, message: "رمزی ثبت نشده است. صفحه را تازه کن." }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "PASSWORD_CREDENTIAL_CHANGED") {
+      return NextResponse.json({ ok: false, message: "وضعیت رمز عبور تغییر کرده است. صفحه را تازه کن." }, { status: 409 });
     }
     if (isDatabaseSchemaDriftError(error)) return schemaPending();
     console.error("[me:password] update failed", {
