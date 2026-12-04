@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "جست‌وجوی استارتاپ‌ها، محصولات دیجیتال و نیازها | رواج",
   description: "در رواج میان استارتاپ‌ها، محصولات دیجیتال ایرانی، نیازهای بازار و فرصت‌های همراهی جست‌وجو کن.",
   alternates: { canonical: "/search" },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: true },
 };
 
 type SearchPageProps = {
