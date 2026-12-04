@@ -2,9 +2,13 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ACTIVE_CLASS = "ravaj-smooth-scroll-active";
+const NATIVE_SCROLL_SELECTOR = "[data-native-scroll], [data-lenis-prevent], dialog, [role='dialog'], textarea, select, input[type='number'], input[type='range']";
+const SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 const FRAME_MS = 1000 / 60;
 const DAMPING_AT_60_FPS = 0.072;
 const WHEEL_MULTIPLIER = 1.04;
@@ -42,11 +46,7 @@ function canConsumeVerticalScroll(target: EventTarget | null, deltaY: number) {
   let element = target instanceof HTMLElement ? target : null;
 
   while (element && element !== document.body && element !== document.documentElement) {
-    if (
-      element.matches(
-        "[data-native-scroll], [data-lenis-prevent], dialog, [role='dialog'], textarea, select, input[type='number'], input[type='range']",
-      )
-    ) {
+    if (element.matches(NATIVE_SCROLL_SELECTOR)) {
       return true;
     }
 
@@ -86,9 +86,9 @@ function writeScrollPosition(top: number) {
 
 export default function SmoothScroll() {
   const pathname = usePathname();
+  const isLandingPage = pathname === "/";
   const usesNativeDocumentScroll =
-    pathname === "/"
-    || pathname === "/admin"
+    pathname === "/admin"
     || pathname.startsWith("/admin/")
     || pathname === "/me"
     || pathname.startsWith("/me/");
@@ -101,8 +101,58 @@ export default function SmoothScroll() {
       window.scrollTo({ top, left: 0, behavior: options?.immediate ? "instant" : "auto" });
     };
 
-    // Let the browser handle wheel, trackpad, keyboard and touch scrolling on
-    // the landing page, admin and dashboard.
+    if (isLandingPage) {
+      const lenis = new Lenis({
+        autoRaf: true,
+        duration: 0.18,
+        syncTouch: false,
+        stopInertiaOnNavigate: true,
+        allowNestedScroll: true,
+        prevent: (node) => node.matches(NATIVE_SCROLL_SELECTOR),
+        virtualScroll: ({ deltaX, deltaY, event }) => {
+          if (!(event instanceof WheelEvent)) return true;
+
+          const useNativeWheel = motionPreference.matches
+            || event.defaultPrevented
+            || event.ctrlKey
+            || event.metaKey
+            || event.shiftKey
+            || Math.abs(deltaX) > Math.abs(deltaY)
+            || isDocumentScrollLocked();
+
+          // Start a reversal at the visible position instead of the queued target.
+          if (lenis.isScrolling === "smooth" && (useNativeWheel || deltaY * (lenis.targetScroll - lenis.actualScroll) < 0)) {
+            lenis.reset();
+          }
+
+          return !useNativeWheel;
+        },
+      });
+
+      const cancelForScrollKey = (event: KeyboardEvent) => {
+        if (lenis.isScrolling === "smooth" && SCROLL_KEYS.has(event.key) && !isEditableTarget(event.target)) {
+          lenis.reset();
+        }
+      };
+      window.addEventListener("keydown", cancelForScrollKey);
+
+      ravajWindow.__ravajSmoothScrollTo = (top, options) => {
+        if (options?.immediate) {
+          scrollNatively(top, options);
+          lenis.reset();
+          return;
+        }
+
+        lenis.scrollTo(top);
+      };
+
+      return () => {
+        window.removeEventListener("keydown", cancelForScrollKey);
+        lenis.destroy();
+        delete ravajWindow.__ravajSmoothScrollTo;
+      };
+    }
+
     if (usesNativeDocumentScroll || motionPreference.matches) {
       root.classList.remove(ACTIVE_CLASS);
       ravajWindow.__ravajSmoothScrollTo = scrollNatively;
@@ -331,7 +381,7 @@ export default function SmoothScroll() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionPreference.removeEventListener("change", onMotionPreferenceChange);
     };
-  }, [usesNativeDocumentScroll]);
+  }, [isLandingPage, usesNativeDocumentScroll]);
 
   return null;
 }
