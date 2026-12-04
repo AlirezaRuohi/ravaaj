@@ -1,4 +1,5 @@
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { createBreadcrumbList, createDirectoryItemList } from "@/lib/seo/directory-structured-data";
 
 export const PRODUCTS_PATH = "/products";
 export const PRODUCTS_OG_IMAGE = "/images/og/products.png";
@@ -81,19 +82,14 @@ export const productsCollectionStructuredData = {
         },
       })),
     },
-    {
-      "@type": "BreadcrumbList",
-      "@id": `${SITE_URL}${PRODUCTS_PATH}#breadcrumb`,
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "محصولات",
-          item: `${SITE_URL}${PRODUCTS_PATH}`,
-        },
+    createBreadcrumbList({
+      id: `${SITE_URL}${PRODUCTS_PATH}#breadcrumb`,
+      name: "مسیر صفحه محصولات",
+      items: [
+        { name: "رواج", url: SITE_URL },
+        { name: "محصولات", url: `${SITE_URL}${PRODUCTS_PATH}` },
       ],
-    },
+    }),
   ],
 };
 
@@ -108,22 +104,12 @@ export function withProductsItemList(products: ReadonlyArray<{ name: string; slu
             ...node,
             breadcrumb: { "@id": `${SITE_URL}${PRODUCTS_PATH}#breadcrumb` },
             mainEntity: {
-              "@type": "ItemList",
               "@id": `${SITE_URL}${PRODUCTS_PATH}#products`,
               numberOfItems: products.length,
-              itemListElement: products.map((product, index) => {
-                const url = `${SITE_URL}${PRODUCTS_PATH}/${encodeURIComponent(product.slug)}`;
-                return {
-                  "@type": "ListItem",
-                  position: index + 1,
-                  item: {
-                    "@type": "Product",
-                    "@id": `${url}#product`,
-                    name: product.name,
-                    url,
-                  },
-                };
-              }),
+              ...createDirectoryItemList(products.map((product) => ({
+                name: product.name,
+                url: `${SITE_URL}${PRODUCTS_PATH}/${encodeURIComponent(product.slug)}`,
+              }))),
             },
           }
         : node,
