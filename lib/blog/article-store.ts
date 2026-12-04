@@ -302,6 +302,21 @@ export async function listPublishedBlogArticles(): Promise<PublicBlogArticle[]> 
   return rows.map(toPublicArticle);
 }
 
+export async function listPublishedBlogArticlesByCategoryKeys(
+  categoryKeys: readonly BlogCategoryKey[],
+  limit = 12,
+): Promise<PublicBlogArticle[]> {
+  const uniqueKeys = [...new Set(categoryKeys)];
+  if (!uniqueKeys.length) return [];
+  const take = Math.max(1, Math.min(50, Math.trunc(limit)));
+  const rows = await prisma.article.findMany({
+    where: { AND: [articlePublicWhere(), { categoryKey: { in: uniqueKeys } }] },
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    take,
+  });
+  return rows.map(toPublicArticle);
+}
+
 export async function getPublicBlogArticleBySlug(slugValue: string): Promise<PublicBlogArticle | null> {
   const slug = normalizeBlogSlug(slugValue);
   const row = await prisma.article.findUnique({ where: { slug } });

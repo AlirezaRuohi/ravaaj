@@ -4,15 +4,16 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { productCategories } from "@/lib/product-categories";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
+import { DISCOVERY_GUIDE_SEO_TITLE, DISCOVERY_GUIDE_SEO_DESCRIPTION } from "@/lib/seo/p2-page-metadata";
 
 export const dynamic = "force-dynamic";
 
 const SITE_URL = getPublicSiteUrl();
 const ARTICLE_PATH = "/guide/discover-iranian-digital-tools";
 const ARTICLE_URL = SITE_URL + ARTICLE_PATH;
-const ARTICLE_TITLE = "چطور محصولات دیجیتال ایرانی مناسب نیازمان را پیدا کنیم؟";
-const ARTICLE_DESCRIPTION =
-  "راهنمای کاربردی انتخاب و مقایسه محصولات دیجیتال ایرانی؛ از وب‌سایت‌ها و سرویس‌های SaaS تا ابزارهای آنلاین و اپلیکیشن‌ها، با معیارهای تناسب، هزینه، امنیت و پشتیبانی.";
+const ARTICLE_HEADLINE = "چطور محصولات دیجیتال ایرانی مناسب نیازمان را پیدا کنیم؟";
+const ARTICLE_TITLE = DISCOVERY_GUIDE_SEO_TITLE;
+const ARTICLE_DESCRIPTION = DISCOVERY_GUIDE_SEO_DESCRIPTION;
 
 export const metadata: Metadata = {
   title: ARTICLE_TITLE,
@@ -136,7 +137,7 @@ const articleJsonLd = {
     {
       "@type": "Article",
       "@id": ARTICLE_URL + "#article",
-      headline: ARTICLE_TITLE,
+      headline: ARTICLE_HEADLINE,
       description: ARTICLE_DESCRIPTION,
       inLanguage: "fa-IR",
       datePublished: "2026-11-14",
