@@ -14,6 +14,10 @@ const SITE_URL = getPublicSiteUrl();
 
 type Props = { params: Promise<{ slug: string }> };
 
+function textDirection(value: string): "rtl" | "ltr" {
+  return /\p{Script=Arabic}/u.test(value) ? "rtl" : "ltr";
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const qualified = await getQualifiedProductCategoryHub(slug);
@@ -78,55 +82,117 @@ export default async function ProductCategoryHubPage({ params }: Props) {
             <Link href="/categories">دسته‌بندی‌ها</Link><span aria-hidden="true">/</span>
             <span aria-current="page" className="text-slate-600">{hub.title}</span>
           </nav>
-          <header className="rounded-[2rem] border border-violet-100 bg-white p-6 shadow-sm sm:p-10">
-            <p className="text-sm font-black text-violet-700">کشف موضوعی محصولات دیجیتال</p>
-            <h1 className="mt-3 text-3xl font-black leading-relaxed sm:text-4xl">محصولات {hub.title}</h1>
-            <p className="mt-5 max-w-3xl text-base font-semibold leading-9 text-slate-600">{hub.description}</p>
-            <p className="mt-3 max-w-3xl text-sm leading-8 text-slate-600">{hub.focus}</p>
-            <p className="mt-4 text-xs font-bold text-slate-500">این فهرست فقط محصولات دارای معرفی عمومی را نشان می‌دهد؛ ترتیب نمایش و شرح محصول، تأیید مستقل کیفیت یا توصیهٔ خرید نیست.</p>
+          <header className="rounded-[1.75rem] border border-violet-100 bg-white px-6 py-7 shadow-sm sm:px-9 sm:py-8">
+            <p className="text-xs font-black text-violet-700">کشف موضوعی محصولات دیجیتال</p>
+            <h1 className="mt-2 text-2xl font-black leading-relaxed text-slate-950 sm:text-3xl">محصولات {hub.title}</h1>
+            <p className="mt-3 max-w-3xl text-sm font-medium leading-8 text-slate-600 sm:text-base">{hub.description}</p>
+            <div className="mt-5 max-w-4xl rounded-2xl bg-violet-50/70 px-4 py-3 sm:px-5 sm:py-4">
+              <p className="text-xs font-black text-violet-800">نکته‌ای برای بررسی این حوزه</p>
+              <p className="mt-1 text-sm leading-7 text-slate-700">{hub.focus}</p>
+            </div>
+            <p className="mt-4 text-xs leading-6 text-slate-500">این فهرست فقط محصولات دارای معرفی عمومی را نشان می‌دهد؛ ترتیب نمایش و شرح محصول، تأیید مستقل کیفیت یا توصیهٔ خرید نیست.</p>
           </header>
 
-          <section aria-labelledby="hub-products-title" className="mt-10">
-            <h2 id="hub-products-title" className="text-2xl font-black">محصولات منتشرشده در این حوزه</h2>
-            <p className="mt-2 text-sm text-slate-500">{products.length.toLocaleString("fa-IR")} محصول با توضیحات عمومی قابل بررسی</p>
-            <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {products.map((product) => (
-                <article key={product.slug} className="flex flex-col rounded-3xl border border-violet-100 bg-white p-5 shadow-sm">
-                  <h3 className="text-lg font-black leading-8 text-slate-900">{product.title}</h3>
-                  <p className="mt-3 line-clamp-4 flex-1 text-sm leading-8 text-slate-600">{product.description || product.tagline}</p>
-                  <Link href={`/products/${encodeURIComponent(product.slug)}`} className="mt-6 inline-flex font-black text-violet-700 underline underline-offset-4">
-                    مشاهدهٔ معرفی {product.title}
+          <section aria-labelledby="hub-products-title" className="mt-11">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-black text-violet-700">فهرست این دسته</p>
+                <h2 id="hub-products-title" className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">محصولات این حوزه</h2>
+              </div>
+              <p className="text-sm font-semibold text-slate-500">{products.length.toLocaleString("fa-IR")} محصول با معرفی عمومی</p>
+            </div>
+            <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((product) => {
+                const description = product.description?.trim() || product.tagline?.trim() || "برای این محصول توضیحی ثبت نشده است.";
+                const titleDirection = textDirection(product.title);
+                const descriptionDirection = textDirection(description);
+                return (
+                  <Link
+                    key={product.slug}
+                    href={`/products/${encodeURIComponent(product.slug)}`}
+                    aria-label={`مشاهده معرفی ${product.title}`}
+                    dir="rtl"
+                    className="group flex min-h-[248px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-right transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_30px_rgba(76,29,149,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-bold text-violet-800">محصول معرفی‌شده</span>
+                      <span className="text-[11px] font-medium text-slate-400">رواج</span>
+                    </div>
+                    <h3
+                      dir={titleDirection}
+                      className={`mt-4 line-clamp-2 min-h-[3.5rem] text-lg font-black leading-7 text-slate-900 ${titleDirection === "rtl" ? "text-right" : "text-left"}`}
+                    >
+                      {product.title}
+                    </h3>
+                    <p
+                      dir={descriptionDirection}
+                      className={`mt-2 line-clamp-3 min-h-[5.25rem] text-sm leading-7 text-slate-600 ${descriptionDirection === "rtl" ? "text-right" : "text-left"}`}
+                    >
+                      {description}
+                    </p>
+                    <span className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold text-violet-700">
+                      <span>مشاهده معرفی محصول</span>
+                      <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-1">←</span>
+                    </span>
                   </Link>
-                </article>
-              ))}
+                );
+              })}
             </div>
           </section>
 
-          <section aria-labelledby="hub-guide-title" className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-            <h2 id="hub-guide-title" className="text-2xl font-black">پیش از انتخاب چه چیزهایی را بررسی کنیم؟</h2>
-            <ul className="mt-5 grid list-disc gap-3 pr-6 text-sm font-semibold leading-8 text-slate-600 sm:grid-cols-2">
-              {hub.checklist.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-            <div className="mt-7 flex flex-wrap gap-4 text-sm font-black text-violet-700">
-              <Link href="/blog">راهنماهای مجلهٔ رواج</Link>
-              <Link href="/needs">نیازهای واقعی بازار</Link>
-              <Link href="/products">همهٔ محصولات</Link>
+          <section aria-labelledby="hub-guide-title" className="mt-12 border-y border-slate-200/80 py-9">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-black text-violet-700">راهنمای انتخاب</p>
+                <h2 id="hub-guide-title" className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">پیش از انتخاب، این موارد را بررسی کن</h2>
+              </div>
+              <p className="max-w-xl text-sm leading-7 text-slate-500">چند معیار کاربردی برای مقایسه گزینه‌ها و انتخاب آگاهانه‌تر</p>
             </div>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {hub.checklist.map((item) => (
+                <li key={item} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <span aria-hidden="true" className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-50 text-sm font-black text-violet-700">✓</span>
+                  <span className="text-sm font-semibold leading-7 text-slate-700">{item}</span>
+                </li>
+              ))}
+            </ul>
+            <nav aria-label="مسیرهای بیشتر در رواج" className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
+              <Link className="rounded-full bg-slate-100 px-4 py-2.5 text-slate-700 transition hover:bg-violet-50 hover:text-violet-800" href="/blog">راهنماهای مجلهٔ رواج</Link>
+              <Link className="rounded-full bg-slate-100 px-4 py-2.5 text-slate-700 transition hover:bg-violet-50 hover:text-violet-800" href="/needs">نیازهای واقعی بازار</Link>
+              <Link className="rounded-full bg-slate-100 px-4 py-2.5 text-slate-700 transition hover:bg-violet-50 hover:text-violet-800" href="/products">همهٔ محصولات</Link>
+            </nav>
           </section>
 
           {relatedArticles.length ? (
-            <section aria-labelledby="hub-related-articles-title" className="mt-10">
-              <h2 id="hub-related-articles-title" className="text-2xl font-black text-slate-950">راهنماهای مرتبط با {hub.title}</h2>
-              <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {relatedArticles.map((article) => (
-                  <article key={article.slug} className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm">
-                    <h3 className="text-base font-black leading-8 text-slate-900">
-                      <Link href={`/blog/${encodeURIComponent(article.slug)}`} className="hover:text-violet-700">{article.title}</Link>
-                    </h3>
-                    <p className="mt-3 text-sm leading-7 text-slate-600">{article.excerpt}</p>
-                    <Link href={`/blog/${encodeURIComponent(article.slug)}`} className="mt-4 inline-flex text-sm font-black text-violet-700 underline underline-offset-4">مطالعه راهنما</Link>
-                  </article>
-                ))}
+            <section aria-labelledby="hub-related-articles-title" className="mt-12 pb-8">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-xs font-black text-violet-700">مطالعه بیشتر</p>
+                  <h2 id="hub-related-articles-title" className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">راهنماهای مرتبط با {hub.title}</h2>
+                </div>
+                <Link href="/blog" className="text-sm font-bold text-violet-700 transition hover:text-violet-900">همهٔ مطالب مجلهٔ رواج ←</Link>
+              </div>
+              <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {relatedArticles.map((article) => {
+                  const titleDirection = textDirection(article.title);
+                  const excerptDirection = textDirection(article.excerpt || "");
+                  return (
+                    <Link
+                      key={article.slug}
+                      href={`/blog/${encodeURIComponent(article.slug)}`}
+                      dir="rtl"
+                      className="group flex min-h-[220px] flex-col rounded-2xl border border-slate-200 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_30px_rgba(76,29,149,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                    >
+                      <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">راهنمای مجله</span>
+                      <h3 dir={titleDirection} className={`mt-4 line-clamp-2 min-h-[3.5rem] text-base font-black leading-7 text-slate-900 ${titleDirection === "rtl" ? "text-right" : "text-left"}`}>{article.title}</h3>
+                      <p dir={excerptDirection} className={`mt-2 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-slate-600 ${excerptDirection === "rtl" ? "text-right" : "text-left"}`}>{article.excerpt}</p>
+                      <span className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold text-violet-700">
+                        <span>مطالعه راهنما</span>
+                        <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-1">←</span>
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           ) : null}

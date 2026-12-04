@@ -137,15 +137,33 @@ export default async function CategoriesPage() {
         </section>
 
         {qualifiedHubs.length ? (
-          <section aria-labelledby="indexable-category-hubs" className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6">
-            <h2 id="indexable-category-hubs" className="text-2xl font-black text-slate-950">دسته‌های دارای محصول منتشرشده</h2>
-            <p className="mt-3 text-sm leading-8 text-slate-600">این صفحه‌ها فقط برای موضوع‌هایی نمایش داده می‌شوند که چند محصول واقعی با معرفی عمومی دارند.</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section aria-labelledby="indexable-category-hubs" className="mx-auto w-full max-w-6xl px-4 pb-12 pt-9">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-black text-violet-700">مسیرهای موضوعی</p>
+                <h2 id="indexable-category-hubs" className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">دسته‌های دارای محصول منتشرشده</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600">موضوع‌هایی را ببین که دست‌کم چند محصول واقعی با معرفی عمومی دارند.</p>
+              </div>
+              <span className="w-fit rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800">{qualifiedHubs.length.toLocaleString("fa-IR")} دستهٔ فعال</span>
+            </div>
+            <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {qualifiedHubs.map(({ hub, products }) => (
-                <Link key={hub.slug} href={hub.href} className="rounded-2xl border border-violet-100 bg-white p-5 text-right shadow-sm transition hover:border-violet-300 hover:shadow-md">
-                  <h3 className="text-lg font-black text-violet-800">{hub.title}</h3>
-                  <p className="mt-2 text-sm leading-7 text-slate-600">{hub.description}</p>
-                  <p className="mt-3 text-xs font-black text-violet-700">{products.length.toLocaleString("fa-IR")} محصول منتشرشده</p>
+                <Link
+                  key={hub.slug}
+                  href={hub.href}
+                  aria-label={`مشاهده محصولات دسته ${hub.title}`}
+                  className="group flex min-h-[220px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-right transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_30px_rgba(76,29,149,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-bold text-violet-800">دستهٔ محصول</span>
+                    <span className="text-xs font-semibold text-slate-500">{products.length.toLocaleString("fa-IR")} محصول</span>
+                  </div>
+                  <h3 className="mt-4 text-lg font-black leading-8 text-slate-950">{hub.title}</h3>
+                  <p className="mt-2 line-clamp-3 text-sm leading-7 text-slate-600">{hub.description}</p>
+                  <span className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold text-violet-700">
+                    <span>مشاهده محصولات این دسته</span>
+                    <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-1">←</span>
+                  </span>
                 </Link>
               ))}
             </div>
