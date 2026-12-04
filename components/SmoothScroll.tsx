@@ -87,7 +87,8 @@ function writeScrollPosition(top: number) {
 export default function SmoothScroll() {
   const pathname = usePathname();
   const usesNativeDocumentScroll =
-    pathname === "/admin"
+    pathname === "/"
+    || pathname === "/admin"
     || pathname.startsWith("/admin/")
     || pathname === "/me"
     || pathname.startsWith("/me/");
@@ -96,24 +97,15 @@ export default function SmoothScroll() {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
     const root = document.documentElement;
     const ravajWindow = window as RavajWindow;
+    const scrollNatively = (top: number, options?: SmoothScrollOptions) => {
+      window.scrollTo({ top, left: 0, behavior: options?.immediate ? "instant" : "auto" });
+    };
 
-    // Admin and the account dashboard use sticky chrome, dense cards and nested
-    // scrollers. Keep their document scrolling fully native: the public site's
-    // synthetic wheel interpolation adds main-thread work on every wheel frame.
-    if (usesNativeDocumentScroll) {
+    // Let the browser handle wheel, trackpad, keyboard and touch scrolling on
+    // the landing page, admin and dashboard.
+    if (usesNativeDocumentScroll || motionPreference.matches) {
       root.classList.remove(ACTIVE_CLASS);
-      ravajWindow.__ravajSmoothScrollTo = (top) => {
-        window.scrollTo({ top, left: 0, behavior: "auto" });
-      };
-      return () => {
-        delete ravajWindow.__ravajSmoothScrollTo;
-      };
-    }
-
-    if (motionPreference.matches) {
-      ravajWindow.__ravajSmoothScrollTo = (top) => {
-        window.scrollTo({ top, left: 0, behavior: "auto" });
-      };
+      ravajWindow.__ravajSmoothScrollTo = scrollNatively;
       return () => {
         delete ravajWindow.__ravajSmoothScrollTo;
       };
@@ -310,9 +302,7 @@ export default function SmoothScroll() {
       root.classList.remove(ACTIVE_CLASS);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
-      ravajWindow.__ravajSmoothScrollTo = (top) => {
-        window.scrollTo({ top, left: 0, behavior: "auto" });
-      };
+      ravajWindow.__ravajSmoothScrollTo = scrollNatively;
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
