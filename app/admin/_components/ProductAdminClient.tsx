@@ -914,6 +914,17 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
 
   const filtered = products;
 
+  const [metricsSnapshotAt] = useState(() => Date.now());
+  const metrics = useMemo(() => {
+    const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > metricsSnapshotAt).length;
+    return {
+      total: mode === "list" ? total : products.length,
+      pending: products.filter((p) => ["pending_review", "needs_edit", "draft"].includes(p.status) && p.launchDecision !== "scheduled").length,
+      live: products.filter((p) => ["approved", "published"].includes(p.status)).length,
+      scheduled,
+    };
+  }, [metricsSnapshotAt, mode, products, total]);
+
   const selectedProduct = useMemo(() => {
     if (mode === "new") return undefined;
     const id = draft.id || initialId;
@@ -1461,6 +1472,20 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
         disabled={loading}
         onPageChange={setPage}
       />
+      <details className="group admin-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-black marker:content-none [&::-webkit-details-marker]:hidden">
+          خلاصه وضعیت محصولات
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-slate-100 p-3 sm:p-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+            <Metric title="محصولات منطبق" value={metrics.total} hint="همه نتایج فیلتر" />
+            <Metric title="در صف بررسی" value={metrics.pending} hint="در همین صفحه" tone="amber" />
+            <Metric title="قابل نمایش" value={metrics.live} hint="در همین صفحه" tone="emerald" />
+            <Metric title="زمان‌بندی‌شده" value={metrics.scheduled} hint="در همین صفحه" tone="violet" />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -1619,6 +1644,22 @@ function LoadingState({ text }: { text: string }) {
 
 function EmptyProductState() {
   return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">محصولی برای نمایش پیدا نشد.</div>;
+}
+
+function Metric({ title, value, hint, tone = "slate" }: { title: string; value: number; hint: string; tone?: "slate" | "amber" | "emerald" | "violet" }) {
+  const tones = {
+    slate: "bg-white text-slate-950 ring-slate-100",
+    amber: "bg-amber-50 text-amber-900 ring-amber-100",
+    emerald: "bg-emerald-50 text-emerald-900 ring-emerald-100",
+    violet: "bg-violet-50 text-violet-900 ring-violet-100",
+  };
+  return (
+    <div className={cn("group rounded-2xl p-4 ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]", tones[tone])}>
+      <p className="text-xs font-black opacity-60">{title}</p>
+      <p className="mt-2 text-2xl font-black">{value.toLocaleString("fa-IR")}</p>
+      <p className="mt-1 text-[11px] font-bold opacity-60">{hint}</p>
+    </div>
+  );
 }
 
 function ProductListCard({ product, onQuickStatus, onDecideLaunch, launchDecisionBusy, onDelete, onRequestCorrection, onRequestRejection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onDelete: (product: AdminProduct) => void; onRequestCorrection: (product: AdminProduct) => void; onRequestRejection: (product: AdminProduct) => void }) {
