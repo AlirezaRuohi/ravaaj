@@ -51,6 +51,7 @@ export async function getProductSubmissionFunnel(asOf = new Date()) {
       WHERE source = 'product_submission_form'
         AND "entityType" IS NULL AND "entityId" IS NULL
         AND "sessionKey" IS NOT NULL
+        AND metadata->>'mode' IN ('create', 'draft')
         AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')
         AND "createdAt" < (${asOf}::timestamptz AT TIME ZONE 'UTC')
         AND "eventType" IN (

@@ -16,7 +16,7 @@ export default async function ProductSubmissionFunnelPanel() {
   return (
     <section aria-label="قیف ثبت محصول" dir="rtl" className={panel}>
       <h2 className="text-base font-bold sm:text-lg">قیف ثبت محصول</h2>
-      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">۳۰ روز اخیر؛ اندازه‌گیری از زمان فعال شدن ثبت رویدادها آغاز می‌شود.</p>
+      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">شروع ثبت محصول و ادامهٔ پیش‌نویس در ۳۰ روز اخیر</p>
       {!report ? (
         <p role="status" className="mt-3 text-sm">دریافت گزارش فعلاً ممکن نیست. صفحه را دوباره بارگذاری کنید.</p>
       ) : (
@@ -60,7 +60,7 @@ export default async function ProductSubmissionFunnelPanel() {
             )}
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">فقط پیش‌نویس‌هایی که دست‌کم ۷ روز از نخستین ذخیره‌شان گذشته، شمرده می‌شوند.</p>
           </div>
-          <p className="text-xs text-slate-600 lg:col-span-3 dark:text-slate-300">شمارش مراحل و موانع بر اساس نشست‌های یکتای فرم است، نه تعداد افراد.</p>
+          <p className="text-xs text-slate-600 lg:col-span-3 dark:text-slate-300">هر مرحله یا مانع یک بار در هر نشست فرم شمرده می‌شود.</p>
         </div>
       )}
     </section>
