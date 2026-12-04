@@ -19,7 +19,7 @@ function scrollPageTo(top: number, immediate = false) {
     return;
   }
 
-  window.scrollTo({ top, left: 0, behavior: immediate ? "auto" : "smooth" });
+  window.scrollTo({ top, left: 0, behavior: immediate ? "instant" : "smooth" });
 }
 
 export default function ScrollManager() {
