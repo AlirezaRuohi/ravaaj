@@ -216,14 +216,25 @@ async function ProductPageContent({ slug, userId, product }: {
         </section>
       ) : null}
       {(qualifiedHub || relevantArticles.length) ? (
-        <section dir="rtl" aria-label="مطالعه و کشف مرتبط با محصول" className="mx-auto mb-10 mt-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
-          <h2 className="text-xl font-black text-slate-950">مسیرهای مرتبط برای شناخت بهتر این حوزه</h2>
-          <p className="mt-2 text-sm leading-8 text-slate-600">برای بررسی گزینه‌های واقعی و آشنایی با نکته‌های ساخت و رشد محصول می‌توانید این مسیرها را دنبال کنید.</p>
-          <div className="mt-5 flex flex-wrap gap-3 text-sm font-black text-violet-700">
-            {qualifiedHub ? <Link className="rounded-xl bg-violet-50 px-4 py-3" href={qualifiedHub.hub.href}>محصولات {qualifiedHub.hub.title}</Link> : null}
-            {relevantArticles.map((article) => (
-              <Link className="rounded-xl bg-violet-50 px-4 py-3" key={article.slug} href={`/blog/${encodeURIComponent(article.slug)}`}>{article.title}</Link>
-            ))}
+        <section dir="rtl" aria-label="مطالعه و کشف مرتبط با محصول" className="mx-auto mb-10 mt-6 max-w-6xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-xl">
+              <p className="text-xs font-black text-violet-700">ادامه مسیر کشف</p>
+              <h2 className="mt-1 text-lg font-black text-slate-950 sm:text-xl">محصولات و راهنماهای مرتبط</h2>
+              <p className="mt-2 text-sm leading-7 text-slate-600">برای دیدن گزینه‌های هم‌موضوع و مطالعه راهنماهای کاربردی، از این مسیرها ادامه بده.</p>
+            </div>
+            <nav aria-label="پیوندهای مرتبط" className="flex flex-wrap gap-2 text-sm font-bold">
+              {qualifiedHub ? (
+                <Link className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-3 text-white transition hover:bg-violet-800" href={qualifiedHub.hub.href}>
+                  <span>محصولات {qualifiedHub.hub.title}</span><span aria-hidden="true">←</span>
+                </Link>
+              ) : null}
+              {relevantArticles.map((article) => (
+                <Link className="inline-flex max-w-full items-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-slate-700 transition hover:bg-violet-50 hover:text-violet-800" key={article.slug} href={`/blog/${encodeURIComponent(article.slug)}`}>
+                  <span className="line-clamp-2">{article.title}</span><span aria-hidden="true" className="shrink-0">↗</span>
+                </Link>
+              ))}
+            </nav>
           </div>
         </section>
       ) : null}
