@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 const GlobalTooltip = dynamic(() => import("@/components/GlobalTooltip"), { ssr: false });
-const PwaRegistrar = dynamic(() => import("@/components/PwaRegistrar"), { ssr: false });
+
 type IdleWindow = Window & {
   requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
   cancelIdleCallback?: (handle: number) => void;
@@ -35,5 +35,5 @@ export default function DeferredEnhancements() {
   }, []);
 
   if (!ready) return null;
-  return <><PwaRegistrar /><GlobalTooltip /></>;
+  return <GlobalTooltip />;
 }
