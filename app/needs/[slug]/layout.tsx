@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     alternates: { canonical },
     openGraph: {
-      title: `${seoTitle} | رواج`,
+      title: seoTitle,
       description,
       type: "article",
       url: canonical,
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
     twitter: {
       card: "summary_large_image",
-      title: `${seoTitle} | رواج`,
+      title: seoTitle,
       description,
       images: need.cover ? [need.cover] : undefined,
     },
