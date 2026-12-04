@@ -32,6 +32,7 @@ function DeviceIcon({ userAgent }: { userAgent: string | null }) {
 }
 
 export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState(admin.name ?? "");
@@ -67,10 +68,15 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
 
   async function submit() {
     setSaving(true); setMessage(null);
-    const response = await fetch("/api/admin/auth/password-change", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, confirmPassword }) });
+    const response = await fetch("/api/admin/auth/password-change", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, confirmPassword, ...(!admin.mustChangePassword ? { currentPassword } : {}) }),
+    });
     const json = await response.json().catch(() => ({}));
     setMessage({ type: response.ok ? "ok" : "error", text: json.message ?? "تغییر رمز انجام نشد." });
     if (response.ok) {
+      setCurrentPassword("");
       setPassword("");
       setConfirmPassword("");
       window.location.replace("/admin");
@@ -144,7 +150,13 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
       <Card className="border-violet-100 bg-violet-50/40 p-5 sm:p-6"><SectionHeading icon={<ShieldCheck className="h-5 w-5" />} title="وضعیت حساب" description="سطح دسترسی فعلی شما در پنل." /><div className="mt-5 space-y-3"><InfoRow label="نقش پنل" value={admin.role} /><InfoRow label="وضعیت نشست فعلی" value="فعال" tone="emerald" /><InfoRow label="تاریخچه نشست" value={storageAvailable ? "در دسترس" : "در حال آماده‌سازی"} /></div></Card>
     </div> : null}
 
-    {activeSection === "security" ? <div className="grid max-w-4xl gap-4"><Card className="p-5 sm:p-6"><SectionHeading icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" description={admin.mustChangePassword ? "تکمیل ضروری اولین ورود؛ پس از ذخیره، دوباره با رمز جدید وارد پنل مدیریت شو." : "برای امنیت بیشتر، رمز جدیدی انتخاب کنید که فقط خودتان می‌دانید."} /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></Field><Field label="تکرار رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div></Card><Card className={`p-5 sm:p-6 ${mfaEnabled ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60"}`}><div className="flex flex-wrap items-start justify-between gap-5"><SectionHeading icon={mfaEnabled ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />} title="ورود دومرحله‌ای" description={mfaEnabled ? "پس از رمز عبور، کد ۶ رقمی به ایمیل ادمین ارسال می‌شود." : "ورود فقط با ایمیل و رمز عبور انجام می‌شود."} /><Badge tone={mfaEnabled ? "emerald" : "slate"}>{mfaEnabled ? "فعال" : "غیرفعال"}</Badge></div><div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/80 px-4 py-3"><div><p className="text-sm font-black text-slate-800">محافظت با کد ایمیل</p><p className="mt-1 text-xs font-bold text-slate-500">می‌توانید این قابلیت را برای حساب خودتان تغییر دهید.</p></div><Button type="button" variant={mfaEnabled ? "secondary" : "primary"} size="sm" onClick={() => void toggleMfa(!mfaEnabled)} disabled={mfaSaving}>{mfaSaving ? "در حال ذخیره…" : mfaEnabled ? "غیرفعال کردن" : "فعال کردن"}</Button></div></Card></div> : null}
+    {activeSection === "security" ? <div className="grid max-w-4xl gap-4"><Card className="p-5 sm:p-6"><SectionHeading icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" description={admin.mustChangePassword ? "تکمیل ضروری اولین ورود؛ پس از ذخیره، دوباره با رمز جدید وارد پنل مدیریت شو." : "برای امنیت بیشتر، رمز جدیدی انتخاب کنید که فقط خودتان می‌دانید."} /><div className="mt-5 grid gap-4 sm:grid-cols-2">
+        {!admin.mustChangePassword ? (
+          <Field label="رمز فعلی">
+            <input className="admin-input text-right" dir="rtl" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+          </Field>
+        ) : null}
+        <Field label="رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></Field><Field label="تکرار رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword || (!admin.mustChangePassword && !currentPassword)}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div></Card><Card className={`p-5 sm:p-6 ${mfaEnabled ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60"}`}><div className="flex flex-wrap items-start justify-between gap-5"><SectionHeading icon={mfaEnabled ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />} title="ورود دومرحله‌ای" description={mfaEnabled ? "پس از رمز عبور، کد ۶ رقمی به ایمیل ادمین ارسال می‌شود." : "ورود فقط با ایمیل و رمز عبور انجام می‌شود."} /><Badge tone={mfaEnabled ? "emerald" : "slate"}>{mfaEnabled ? "فعال" : "غیرفعال"}</Badge></div><div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/80 px-4 py-3"><div><p className="text-sm font-black text-slate-800">محافظت با کد ایمیل</p><p className="mt-1 text-xs font-bold text-slate-500">می‌توانید این قابلیت را برای حساب خودتان تغییر دهید.</p></div><Button type="button" variant={mfaEnabled ? "secondary" : "primary"} size="sm" onClick={() => void toggleMfa(!mfaEnabled)} disabled={mfaSaving}>{mfaSaving ? "در حال ذخیره…" : mfaEnabled ? "غیرفعال کردن" : "فعال کردن"}</Button></div></Card></div> : null}
 
     {activeSection === "notifications" ? <NotificationSettingsV2Panel scope="admin" /> : null}
 
