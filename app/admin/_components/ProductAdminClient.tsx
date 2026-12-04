@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, FilterSelect, PageHeader, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminPagination } from "./AdminPagination";
+import { ProductStatusShortcuts } from "../products/_components/ProductStatusShortcuts";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import {
   adminLocalDateTimeToIso as localToIso,
@@ -892,7 +893,6 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const debouncedQuery = useDebouncedValue(query.trim(), 300);
-  const [metricsSnapshotAt] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -914,6 +914,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
 
   const filtered = products;
 
+  const [metricsSnapshotAt] = useState(() => Date.now());
   const metrics = useMemo(() => {
     const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > metricsSnapshotAt).length;
     return {
@@ -1328,21 +1329,21 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   const common = (
     <>
       <PageHeader
-        title={mode === "detail" ? "جزئیات محصول" : mode === "edit" ? "ویرایش محصول" : mode === "new" ? "ثبت محصول جدید" : "مدیریت محصولات"}
+        title={mode === "detail" ? "جزئیات محصول" : mode === "edit" ? "ویرایش محصول" : mode === "new" ? "ثبت محصول جدید" : "محصولات"}
         description={
           mode === "list"
-            ? "مرور، جستجو، فیلتر، بررسی و اقدام سریع روی محصولات ثبت‌شده."
+            ? undefined
             : mode === "edit" || mode === "new"
               ? "فقط حوزه‌ای را که نیاز به اصلاح دارد ویرایش کن؛ محتوا، رسانه، ارتباطات و Governance از هم جدا هستند."
               : "نمای کامل محصول، مالک، رسانه‌ها، ارتباطات، وضعیت بررسی و آمار عملکرد."
         }
         parent={mode === "detail" ? { href: backHref, label: backLabel } : undefined}
-        badge={mode === "list" ? "عملیات محصول" : undefined}
-        back={mode === "list" || mode === "detail" ? { href: backHref, label: backLabel } : undefined}
+        back={mode === "detail" ? { href: backHref, label: backLabel } : undefined}
         action={
           <div className="flex flex-wrap gap-2">
             {mode === "list" ? <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button> : null}
-            {mode === "list" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
+            {mode === "list" ? <Link href="/admin/deletion-archive" className="admin-soft-link min-h-10 bg-white text-slate-700 ring-slate-200">بایگانی</Link> : null}
+            {mode === "list" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> افزودن محصول</Button> : null}
           </div>
         }
       />
@@ -1417,29 +1418,23 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   return (
     <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
       {common}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-        <Metric title="کل محصولات" value={metrics.total} hint="تعداد واقعی نتیجه سمت سرور" />
-        <Metric title="در صف بررسی" value={metrics.pending} hint="در همین صفحه" tone="amber" />
-        <Metric title="قابل نمایش" value={metrics.live} hint="در همین صفحه" tone="emerald" />
-        <Metric title="زمان‌بندی‌شده" value={metrics.scheduled} hint="در همین صفحه" tone="violet" />
-      </div>
       <Card className="overflow-visible">
-        <div className="border-b border-slate-100 bg-white p-4">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div>
-              <h2 className="text-base font-black text-slate-950">لیست عملیاتی محصولات</h2>
-              <p className="mt-1 text-xs font-bold text-slate-400">محصولات را با جستجو، فیلتر وضعیت و اکشن‌های سریع مدیریت کن.</p>
-            </div>
-            <div className="flex w-full min-w-0 max-w-full flex-col gap-2 xl:w-auto xl:min-w-[min(760px,100%)]">
+        <div className="space-y-3 border-b border-slate-100 p-3 sm:p-4">
+          <ProductStatusShortcuts
+            value={status === "all" ? "" : status}
+            onChange={(value) => { setStatus(value || "all"); setPage(1); }}
+          />
+          <div className="grid min-w-0 gap-2 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
               <div className="relative min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="admin-search-input" placeholder="جستجو در محصول، مالک یا slug…" />
+                <input type="search" aria-label="جست‌وجوی محصول" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="admin-search-input" placeholder="نام محصول، مالک یا شناسه" />
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
                 <ProductStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(1); }} />
                 <div className="admin-view-switch inline-flex w-full rounded-2xl bg-slate-100 p-1 ring-1 ring-slate-200 sm:w-fit">
                   <button
                     type="button"
+                    aria-pressed={viewMode === "single"}
                     onClick={() => changeViewMode("single")}
                     className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition-colors duration-150 sm:flex-none", viewMode === "single" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
                     title="هر محصول یک ردیف کامل"
@@ -1448,6 +1443,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
                   </button>
                   <button
                     type="button"
+                    aria-pressed={viewMode === "double"}
                     onClick={() => changeViewMode("double")}
                     className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition-colors duration-150 sm:flex-none", viewMode === "double" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
                     title="دو محصول در هر ردیف"
@@ -1456,10 +1452,10 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
                   </button>
                 </div>
               </div>
-            </div>
           </div>
+          <p role="status" className="text-xs font-bold text-slate-600">{loading ? "در حال دریافت محصولات…" : `${total.toLocaleString("fa-IR")} محصول`}</p>
         </div>
-        <div className="max-h-[calc(100dvh-280px)] min-w-0 max-w-full overflow-y-auto p-2.5 admin-scrollbar sm:p-3">
+        <div className="min-w-0 max-w-full p-2.5 sm:p-3">
           {loading ? <LoadingState text="در حال دریافت محصولات…" /> : null}
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 transition-all duration-300", viewMode === "double" && "xl:grid-cols-2")}>
@@ -1476,6 +1472,20 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
         disabled={loading}
         onPageChange={setPage}
       />
+      <details className="group admin-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-black marker:content-none [&::-webkit-details-marker]:hidden">
+          خلاصه وضعیت محصولات
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-slate-100 p-3 sm:p-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+            <Metric title="محصولات منطبق" value={metrics.total} hint="همه نتایج فیلتر" />
+            <Metric title="در صف بررسی" value={metrics.pending} hint="در همین صفحه" tone="amber" />
+            <Metric title="قابل نمایش" value={metrics.live} hint="در همین صفحه" tone="emerald" />
+            <Metric title="زمان‌بندی‌شده" value={metrics.scheduled} hint="در همین صفحه" tone="violet" />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

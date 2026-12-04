@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
-import { isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
+import { findAdminForAuth, isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
 import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 
 const TTL_SECONDS = 10 * 60;
@@ -83,28 +83,56 @@ export async function verifyAdminPasswordRecovery(email: string, code: string) {
  * the column is absent; the drift catch only remains as a backstop for a stale
  * capability snapshot.
  */
-async function persistAdminPasswordHash(adminId: string, passwordHash: string) {
+async function persistAdminPasswordHash(
+  adminId: string,
+  passwordHash: string,
+  expected?: { passwordHash: string; mustChangePassword: boolean },
+) {
   const capabilities = await readAdminSchemaCapabilities();
   const data = capabilities.firstLoginColumn ? { passwordHash, mustChangePassword: false } : { passwordHash };
+  const where = { id: adminId, ...(expected ? { passwordHash: expected.passwordHash, status: "active" as const } : {}) };
+  if (expected?.mustChangePassword && !capabilities.firstLoginColumn) throw new Error("ADMIN_CREDENTIAL_CHANGED");
   try {
-    await prisma.adminUser.update({ where: { id: adminId }, data, select: { id: true } });
+    await prisma.adminUser.update({
+      where: {
+        ...where,
+        ...(expected && capabilities.firstLoginColumn ? { mustChangePassword: expected.mustChangePassword } : {}),
+      },
+      data,
+      select: { id: true },
+    });
   } catch (error) {
     if (!isMissingFirstLoginColumn(error)) throw error;
     forgetAdminSchemaCapabilities();
-    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash }, select: { id: true } });
+    if (expected?.mustChangePassword) throw new Error("ADMIN_CREDENTIAL_CHANGED");
+    await prisma.adminUser.update({ where, data: { passwordHash }, select: { id: true } });
   }
 }
 
-export async function changeCurrentAdminPassword(adminId: string, rawPassword: unknown) {
+export async function changeCurrentAdminPassword(adminId: string, rawPassword: unknown, currentPassword: string) {
   const validation = validatePasswordPolicy(rawPassword);
   if (!validation.ok) return validation;
 
-  const admin = await prisma.adminUser.findUnique({ where: { id: adminId }, select: { id: true, passwordHash: true, status: true } });
+  const admin = await findAdminForAuth({ id: adminId });
   if (!admin || admin.status !== "active") return { ok: false as const, message: "حساب ادمین فعال نیست." };
+  if (!admin.mustChangePassword) {
+    if (!currentPassword) return { ok: false as const, message: "رمز فعلی را وارد کنید." };
+    const normalized = currentPassword.normalize("NFKC");
+    const matches = await bcrypt.compare(normalized, admin.passwordHash) ||
+      (currentPassword !== normalized && await bcrypt.compare(currentPassword, admin.passwordHash));
+    if (!matches) return { ok: false as const, message: "رمز فعلی درست نیست." };
+  }
   if (await bcrypt.compare(validation.password, admin.passwordHash)) {
     return { ok: false as const, message: "رمز جدید نباید با رمز فعلی یکسان باشد." };
   }
-  await persistAdminPasswordHash(adminId, await bcrypt.hash(validation.password, 12));
+  try {
+    await persistAdminPasswordHash(adminId, await bcrypt.hash(validation.password, 12), admin);
+  } catch (error) {
+    if (error instanceof Error && (error.message === "ADMIN_CREDENTIAL_CHANGED" || ("code" in error && error.code === "P2025"))) {
+      return { ok: false as const, message: "وضعیت رمز عبور تغییر کرده است. دوباره وارد شوید." };
+    }
+    throw error;
+  }
   await revokeAllAdminSessions(adminId, "password_changed");
   return { ok: true as const };
 }

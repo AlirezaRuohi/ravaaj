@@ -87,18 +87,25 @@ export async function verifyUserPasswordById(userId: string, rawPassword: unknow
   return bcrypt.compare(rawPassword.normalize("NFKC"), credential.passwordHash);
 }
 
-export async function changeUserPassword(userId: string, rawPassword: unknown) {
+export async function changeUserPassword(
+  userId: string,
+  rawPassword: unknown,
+  { requireTemporary = false }: { requireTemporary?: boolean } = {},
+) {
   const validation = validateUserPassword(rawPassword);
   if (!validation.ok) return validation;
 
-  const changedAt = new Date();
   const passwordHash = await bcrypt.hash(validation.password, BCRYPT_ROUNDS);
-  await prisma.$transaction(async (tx) => {
+  const changedAt = await prisma.$transaction(async (tx) => {
     const current = await tx.userPasswordCredential.findUnique({
       where: { userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, mustChangePassword: true, temporaryExpiresAt: true },
     });
     if (!current) throw new Error("PASSWORD_CREDENTIAL_NOT_FOUND");
+    if (requireTemporary && (
+      !current.mustChangePassword ||
+      (current.temporaryExpiresAt && current.temporaryExpiresAt.getTime() <= Date.now())
+    )) throw new Error("TEMPORARY_PASSWORD_REQUIRED");
 
     const recent = await tx.passwordHistory.findMany({
       where: { userId },
@@ -109,13 +116,23 @@ export async function changeUserPassword(userId: string, rawPassword: unknown) {
     const reused = (await Promise.all([current.passwordHash, ...recent.map((entry) => entry.passwordHash)].map((hash) => bcrypt.compare(validation.password, hash)))).some(Boolean);
     if (reused) throw new Error("PASSWORD_RECENTLY_USED");
 
+    const changedAt = new Date();
+    const updated = await tx.userPasswordCredential.updateMany({
+      where: {
+        userId,
+        passwordHash: current.passwordHash,
+        ...(requireTemporary ? {
+          mustChangePassword: true,
+          OR: [{ temporaryExpiresAt: null }, { temporaryExpiresAt: { gt: changedAt } }],
+        } : {}),
+      },
+      data: { passwordHash, mustChangePassword: false, temporaryExpiresAt: null, changedAt },
+    });
+    if (updated.count !== 1) throw new Error("PASSWORD_CREDENTIAL_CHANGED");
     await tx.passwordHistory.create({
       data: { userId, passwordHash: current.passwordHash, source: "user_change" },
     });
-    await tx.userPasswordCredential.update({
-      where: { userId },
-      data: { passwordHash, mustChangePassword: false, temporaryExpiresAt: null, changedAt },
-    });
+    return changedAt;
   });
   await revokeUserSessions(userId).catch(() => undefined);
   return { ok: true as const, changedAt };

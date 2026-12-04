@@ -2,14 +2,12 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { parseProductFormEvent } from "@/lib/products/submission-funnel";
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin && request.headers.get("sec-fetch-site") !== "same-origin") {
-    return new Response(null, { status: 403 });
-  }
+  if (!isSameOriginMutation(request)) return new Response(null, { status: 403 });
   const userId = await getSessionUserId();
   if (!userId) return new Response(null, { status: 401 });
   const limited = await authenticatedWriteRateLimit("product-submission-funnel", userId, { limit: 100, windowSeconds: 3600 });

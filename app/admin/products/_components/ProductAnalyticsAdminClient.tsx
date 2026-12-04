@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Archive, ChevronDown, Plus, RefreshCw, Search } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Badge, Button, Card, FilterSelect, PageHeader } from "../../_components/AdminPrimitives";
+import { AdminPagination } from "../../_components/AdminPagination";
+import { ProductStatusShortcuts } from "./ProductStatusShortcuts";
+import styles from "./ProductAnalyticsAdmin.module.css";
 
 type Growth = {
   state: "new" | "unchanged" | "comparable" | "insufficient" | string;
@@ -134,7 +139,7 @@ const SAVED_VIEW_QUERY_KEYS = new Set([
 
 const statusLabel: Record<string, string> = {
   draft: "پیش‌نویس",
-  pending_review: "در انتظار",
+  pending_review: "در صف بررسی",
   needs_edit: "نیازمند اصلاح",
   approved: "تأییدشده",
   published: "منتشرشده",
@@ -279,8 +284,6 @@ export default function ProductAnalyticsAdminClient() {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState(sp.get("q") || "");
-  const [owner, setOwner] = useState(sp.get("owner") || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [savedViews, setSavedViews] = useState<SavedView[]>(loadSavedViews);
   const [tablePrefs, setTablePrefs] = useState<TablePrefs>(loadTablePrefs);
@@ -319,41 +322,18 @@ export default function ProductAnalyticsAdminClient() {
         return response.json() as Promise<Payload>;
       })
       .then((payload) => {
+        if (controller.signal.aborted) return;
         setError("");
         setData(payload);
       })
       .catch((cause) => {
         if (cause instanceof Error && cause.name !== "AbortError") setError(cause.message);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [params, reloadKey]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const p = new URLSearchParams(sp.toString());
-      if (query.trim()) p.set("q", query.trim());
-      else p.delete("q");
-      p.set("page", "1");
-      if (p.toString() !== sp.toString()) {
-        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
-      }
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [pathname, query, router, sp]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const p = new URLSearchParams(sp.toString());
-      if (owner.trim()) p.set("owner", owner.trim());
-      else p.delete("owner");
-      p.set("page", "1");
-      if (p.toString() !== sp.toString()) {
-        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
-      }
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [owner, pathname, router, sp]);
 
   useEffect(() => {
     try {
@@ -367,13 +347,38 @@ export default function ProductAnalyticsAdminClient() {
     } catch {}
   }, [tablePrefs]);
 
+  function replaceListParams(next: URLSearchParams, resetSelection: boolean) {
+    if (next.toString() === sp.toString()) return;
+    if (resetSelection) {
+      setSelectedIds(new Set());
+      setAllFilteredSelected(false);
+    }
+    setLoading(true);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }
+
   const setParam = (key: string, value: string) => {
+    if ((sp.get(key) || "") === value) return;
     const p = new URLSearchParams(sp.toString());
     if (value) p.set(key, value);
     else p.delete(key);
     if (key !== "page") p.set("page", "1");
-    router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+    replaceListParams(p, key !== "page");
   };
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const next = new URLSearchParams(sp.toString());
+    for (const key of ["q", "owner", "category"]) {
+      const value = String(fields.get(key) ?? "").trim();
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() === sp.toString()) return;
+    next.set("page", "1");
+    replaceListParams(next, true);
+  }
 
   const clearFilters = () => {
     const p = new URLSearchParams();
@@ -381,11 +386,7 @@ export default function ProductAnalyticsAdminClient() {
     p.set("pageSize", String(sp.get("pageSize") || 25));
     p.set("sort", "updatedAt");
     p.set("direction", "desc");
-    setQuery("");
-    setOwner("");
-    setSelectedIds(new Set());
-    setAllFilteredSelected(false);
-    router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+    replaceListParams(p, true);
   };
 
   const saveCurrentView = () => {
@@ -404,16 +405,12 @@ export default function ProductAnalyticsAdminClient() {
 
   const applySavedView = (view: SavedView) => {
     const p = new URLSearchParams(view.query);
-    setQuery(p.get("q") || "");
-    setOwner(p.get("owner") || "");
-    setSelectedIds(new Set());
-    setAllFilteredSelected(false);
-    router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+    replaceListParams(p, true);
   };
 
-  const page = Number(sp.get("page") || 1);
-  const pageSize = Number(sp.get("pageSize") || 25);
-  const pages = Math.max(1, Math.ceil((data?.totalFiltered || 0) / pageSize));
+  const requestedPage = Number(sp.get("page"));
+  const page = data?.page ?? (Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1);
+  const pageSize = [25, 50, 100].find((size) => String(size) === sp.get("pageSize")) ?? 25;
   const returnTo = `${pathname}?${sp.toString()}`;
   const resumableBulkJobId = sp.get("bulkJob") || "";
   const pageIds = (data?.items || []).map((row) => row.id);
@@ -421,6 +418,7 @@ export default function ProductAnalyticsAdminClient() {
   const selectionCount = allFilteredSelected ? data?.totalFiltered || 0 : selectedIds.size;
   const hasActiveFilter = ["q", "status", "category", "owner", "metricFilter", "source", "coverage", "publishedFrom", "publishedTo", "from", "to"]
     .some((key) => Boolean(sp.get(key)));
+  const searchKey = JSON.stringify([sp.get("q"), sp.get("owner"), sp.get("category")]);
   const showOptional = (key: OptionalColumn) => tablePrefs.optionalColumns.includes(key);
   const tableColumnCount = 11 + tablePrefs.optionalColumns.length;
   const cellPadding = tablePrefs.density === "compact" ? "px-3 py-2" : "px-4 py-3";
@@ -624,240 +622,211 @@ export default function ProductAnalyticsAdminClient() {
   }
 
   return (
-    <main dir="rtl" className="p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-[1500px] space-y-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div dir="rtl" className="mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
+      <PageHeader
+        title="محصولات"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/deletion-archive" className="admin-soft-link min-h-10 bg-white text-slate-700 ring-slate-200">
+              <Archive aria-hidden="true" className="h-4 w-4" /> بایگانی
+            </Link>
+            <Link href="/admin/products/new" className="admin-soft-link min-h-10 bg-violet-700 text-white ring-violet-700 hover:bg-violet-800">
+              <Plus aria-hidden="true" className="h-4 w-4" /> افزودن محصول
+            </Link>
+          </div>
+        }
+      />
+      {deleteNotice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{deleteNotice}</div> : null}
+
+      <Card className="space-y-3 p-3 sm:p-4">
+        <ProductStatusShortcuts value={sp.get("status") || ""} onChange={(value) => setParam("status", value)} />
+        <form key={searchKey} role="search" aria-label="جست‌وجو و فیلتر محصولات" className="space-y-3" onSubmit={submitSearch}>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input type="search" name="q" aria-label="جست‌وجوی محصول" defaultValue={sp.get("q") || ""} placeholder="نام محصول یا شناسه" className="admin-search-input" />
+            </div>
+            <Button type="submit">جست‌وجو</Button>
+          </div>
+          <details className="group rounded-xl border border-slate-200">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs font-black marker:content-none [&::-webkit-details-marker]:hidden">
+              فیلترهای بیشتر و مرتب‌سازی
+              <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t border-slate-100 p-3">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+                <label className="grid min-w-0 gap-1 text-xs font-black text-slate-600">
+                  مالک
+                  <input name="owner" defaultValue={sp.get("owner") || ""} className="admin-input min-w-0" />
+                </label>
+                <label className="grid min-w-0 gap-1 text-xs font-black text-slate-600">
+                  دسته‌بندی
+                  <input name="category" defaultValue={sp.get("category") || ""} className="admin-input min-w-0" />
+                </label>
+                <FilterSelect label="وضعیت محصول" value={sp.get("status") || ""} onChange={(value) => setParam("status", value)} options={[
+                  { value: "", label: "همه وضعیت‌ها" },
+                  ...Object.entries(statusLabel).filter(([key]) => key !== "removed").map(([value, label]) => ({ value, label })),
+                ]} />
+                <FilterSelect label="مرتب‌سازی" value={sp.get("sort") || "updatedAt"} onChange={(value) => setParam("sort", value)} options={[
+                  { value: "updatedAt", label: "آخرین ویرایش" },
+                  { value: "publishedAt", label: "زمان انتشار" },
+                  { value: "views", label: "بازدید بازه" },
+                  { value: "outbound", label: "کلیک خروجی" },
+                  { value: "followers", label: "دنبال‌کننده فعال" },
+                  { value: "growth", label: "رشد یا افت" },
+                  { value: "title", label: "نام محصول" },
+                ]} />
+                <FilterSelect label="جهت مرتب‌سازی" value={sp.get("direction") || "desc"} onChange={(value) => setParam("direction", value)} options={[
+                  { value: "desc", label: "نزولی" }, { value: "asc", label: "صعودی" },
+                ]} />
+                <FilterSelect label="ستون زمان" value={timeField} onChange={(value) => setParam("timeField", value)} options={[
+                  { value: "updatedAt", label: "آخرین ویرایش" }, { value: "publishedAt", label: "زمان انتشار" },
+                ]} />
+                <FilterSelect label="تعداد در صفحه" value={String(pageSize)} onChange={(value) => setParam("pageSize", value)} options={
+                  [25, 50, 100].map((value) => ({ value: String(value), label: `${value.toLocaleString("fa-IR")} محصول` }))
+                } />
+                <FilterSelect label="روند عملکرد" value={sp.get("metricFilter") || ""} onChange={(value) => setParam("metricFilter", value)} options={[
+                  { value: "", label: "همه روندها" },
+                  { value: "growing", label: "در حال رشد" },
+                  { value: "declining", label: "در حال افت" },
+                  { value: "no_views", label: "بدون بازدید" },
+                  { value: "no_clicks", label: "بدون کلیک خروجی" },
+                ]} />
+                <FilterSelect label="منبع ورود" value={sp.get("source") || ""} onChange={(value) => setParam("source", value)} options={[
+                  { value: "", label: "همه منابع" },
+                  { value: "search", label: "جست‌وجو" },
+                  { value: "social", label: "شبکه اجتماعی" },
+                  { value: "referral", label: "ارجاع" },
+                  { value: "campaign", label: "کمپین" },
+                  { value: "direct_or_unknown", label: "مستقیم یا نامشخص" },
+                ]} />
+                <FilterSelect label="پوشش داده" value={sp.get("coverage") || ""} onChange={(value) => setParam("coverage", value)} options={[
+                  { value: "", label: "همه وضعیت‌های پوشش" },
+                  { value: "insufficient", label: "پوشش ناکافی برای مقایسه" },
+                  { value: "partial", label: "داده ناقص در بازه فعلی" },
+                  { value: "no_data", label: "فاقد پوشش در بازه فعلی" },
+                ]} />
+                {([
+                  ["from", "شروع بازه گزارش"],
+                  ["to", "پایان بازه گزارش (غیرشامل)"],
+                  ["publishedFrom", "انتشار از"],
+                  ["publishedTo", "انتشار تا"],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="grid min-w-0 gap-1 text-xs font-black text-slate-600">
+                    {label}
+                    <input type="date" value={sp.get(key) || ""} onChange={(event) => setParam(key, event.target.value)} className="admin-input min-w-0" />
+                  </label>
+                ))}
+              </div>
+              <Button type="submit" size="sm">اعمال جست‌وجو و فیلترهای متنی</Button>
+            </div>
+          </details>
+          <div className="flex flex-wrap gap-2">
+            {hasActiveFilter ? <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>پاک کردن فیلترها</Button> : null}
+            <Button type="button" variant="secondary" size="sm" onClick={saveCurrentView}>ذخیره نما</Button>
+          </div>
+        </form>
+        {savedViews.length ? (
+          <div className="flex flex-wrap gap-2">
+            <span className="self-center text-xs font-black text-slate-500">نماهای ذخیره‌شده:</span>
+            {savedViews.map((view) => (
+              <span key={view.id} className="inline-flex overflow-hidden rounded-xl border border-violet-100 bg-violet-50">
+                <button type="button" onClick={() => applySavedView(view)} className="px-3 py-2 text-xs font-black text-violet-700">{view.name}</button>
+                <button type="button" aria-label={`حذف نمای ${view.name}`} onClick={() => setSavedViews((current) => current.filter((item) => item.id !== view.id))} className="border-r border-violet-100 px-2 text-xs font-black text-rose-600">×</button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card className="p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-black text-slate-950">محصولات</h1>
-            <p className="mt-1 text-sm font-bold text-slate-500">
-              {data ? `${data.totalFiltered.toLocaleString("fa-IR")} نتیجه فیلترشده` : "مدیریت و تحلیل محصولات"}
+            <h2 className="text-base font-black text-slate-950">فهرست محصولات</h2>
+            <p role="status" className="mt-1 text-xs font-bold text-slate-600">
+              {loading ? "در حال دریافت محصولات…" : data ? `${data.totalFiltered.toLocaleString("fa-IR")} محصول` : null}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/admin/deletion-archive" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-black text-violet-800 no-underline hover:bg-violet-100">
-              بایگانی حذف‌شده‌ها
-            </Link>
-            <button type="button" onClick={saveCurrentView} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700">
-              ذخیره این نما
+          <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => { setLoading(true); setReloadKey((value) => value + 1); }}>
+            <RefreshCw aria-hidden="true" className="h-4 w-4" /> به‌روزرسانی
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={loading || !pageIds.length} onClick={togglePageSelection} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black disabled:opacity-40">
+            {allPageSelected ? "لغو انتخاب این صفحه" : "انتخاب این صفحه"}
+          </button>
+          <button type="button" disabled={loading || !data?.totalFiltered} onClick={() => { setAllFilteredSelected(true); setSelectedIds(new Set()); }} className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 disabled:opacity-40">
+            انتخاب همه {data?.totalFiltered.toLocaleString("fa-IR") || "۰"} نتیجه
+          </button>
+          {selectionCount ? (
+            <button type="button" onClick={() => { setAllFilteredSelected(false); setSelectedIds(new Set()); }} className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-black text-rose-600">
+              لغو {selectionCount.toLocaleString("fa-IR")} انتخاب
             </button>
-            <Link href="/admin/products/new" className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-black text-white no-underline">
-              افزودن محصول
-            </Link>
-          </div>
+          ) : null}
         </div>
 
-        {deleteNotice ? <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{deleteNotice}</div> : null}
+        {resumableBulkJobId && !bulkState ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <span className="text-xs font-bold text-slate-500">یک عملیات گروهی ناتمام برای این صفحه ذخیره شده است.</span>
+            <button type="button" disabled={bulkBusy} onClick={() => void resumePersistedBulkJob()} className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 disabled:opacity-50">
+              ادامه عملیات قبلی
+            </button>
+            <button type="button" disabled={bulkBusy} onClick={() => setBulkJobUrl(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black text-slate-500 disabled:opacity-50">
+              فراموش کردن شناسه job
+            </button>
+          </div>
+        ) : null}
 
-        {data ? (
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {[
-              { label: "محصولات نتیجه", value: data.totalFiltered, analytics: false },
-              { label: "بازدید معتبر", value: data.summary.validViews, analytics: true },
-              { label: "بازدیدکننده یکتا", value: data.summary.uniqueVisitors, analytics: true },
-              { label: "نشست", value: data.summary.sessions, analytics: true },
-              { label: "کلیک خروجی", value: data.summary.outboundClicks, analytics: true },
-            ].map((item) => (
-              <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs font-black text-slate-500">{item.label}</div>
-                <div className="mt-2 text-2xl font-black text-slate-950">
-                  {item.analytics && data.metadata.coverage === "no_data"
-                    ? "هنوز داده‌ای نیست"
-                    : item.value.toLocaleString("fa-IR")}
+        {selectionCount > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            {data?.capabilities.bulkApprove ? <button type="button" disabled={loading || bulkBusy} onClick={() => void startBulk("approve")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-50">تأیید گروهی</button> : null}
+            {data?.capabilities.bulkPause ? <button type="button" disabled={loading || bulkBusy} onClick={() => void startBulk("pause")} className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-black text-white disabled:opacity-50">توقف گروهی</button> : null}
+            {data?.capabilities.bulkCategory ? (
+              <>
+                <input value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)} placeholder="دسته جدید" className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+                <button type="button" disabled={loading || bulkBusy || !bulkCategory.trim()} onClick={() => void startBulk("category")} className="rounded-xl bg-violet-600 px-3 py-2 text-xs font-black text-white disabled:opacity-50">تغییر دسته گروهی</button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
+        {bulkState ? (
+          <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-600">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>پردازش: {bulkState.processed.toLocaleString("fa-IR")} / {bulkState.total.toLocaleString("fa-IR")}</span>
+              <span>موفق: {bulkState.updated.toLocaleString("fa-IR")} · درخواست تأیید دوم: {bulkState.approvalRequested.toLocaleString("fa-IR")} · خطا: {bulkState.failed.toLocaleString("fa-IR")}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-violet-600" style={{ width: `${bulkState.total ? Math.round((bulkState.processed / bulkState.total) * 100) : 0}%` }} /></div>
+            {bulkState.results.length ? (
+              <details className="mt-3 rounded-xl border border-slate-200 bg-white p-2">
+                <summary className="cursor-pointer text-[11px] font-black text-slate-600">
+                  نتیجه ردیف‌ها ({bulkState.results.length.toLocaleString("fa-IR")})
+                </summary>
+                <div className="mt-2 max-h-52 space-y-1 overflow-auto">
+                  {bulkState.results.slice(-100).map((result) => (
+                    <div key={`${result.id}-${result.status}`} className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-2.5 py-2">
+                      <span dir="ltr" className="font-mono text-[10px] text-slate-500">{result.id}</span>
+                      <span className={`text-[10px] font-black ${result.status === "failed" ? "text-rose-600" : result.status === "approval_requested" ? "text-amber-600" : "text-emerald-600"}`}>
+                        {result.status === "failed" ? `خطا${result.message ? `: ${result.message}` : ""}` : result.status === "approval_requested" ? "درخواست تأیید دوم ثبت شد" : "اعمال شد"}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </section>
-        ) : null}
-
-        {data?.metadata ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-500">
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">کیفیت داده: {qualityLabel(data.metadata.dataQuality.state)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش بازه: {coverageLabel(data.metadata.coverage)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">سلامت ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">بازه: {formatDate(data.metadata.range.from)} تا {formatDate(data.metadata.range.to)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">مقایسه: {formatDate(data.metadata.comparisonRange.from)} تا {formatDate(data.metadata.comparisonRange.to)}</span>
-              <span className="rounded-full bg-slate-100 px-3 py-1.5">منطقه زمانی: {data.metadata.timezone}</span>
-              {data.metadata.dataStartAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">شروع داده معتبر: {formatDate(data.metadata.dataStartAt)}</span> : null}
-              {data.metadata.lastEventReceivedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین رویداد: {formatDate(data.metadata.lastEventReceivedAt)}</span> : null}
-              {data.metadata.lastAggregatedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین تجمیع: {formatDate(data.metadata.lastAggregatedAt)}</span> : null}
-              {data.metadata.aggregationLagMinutes != null ? <span className="rounded-full bg-slate-100 px-3 py-1.5">فاصله از آخرین تجمیع: {data.metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه</span> : null}
-            </div>
-            {data.metadata.dataQuality.state === "incomplete" ? (
-              <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
-                داده ناقص است؛ درصد رشد فقط برای ردیف‌هایی نمایش داده می‌شود که بازه قبلی واقعاً قابل مقایسه باشد. صفر برای بخش‌های قبل از شروع جمع‌آوری ساخته نمی‌شود.
-              </div>
+              </details>
             ) : null}
-            {collectionHealthMessage(data.metadata.collectionHealth) ? (
-              <div
-                role={data.metadata.collectionHealth.state === "degraded" ? "alert" : "status"}
-                className={`rounded-2xl border px-4 py-3 text-xs font-bold leading-6 ${
-                  data.metadata.collectionHealth.state === "degraded"
-                    ? "border-rose-200 bg-rose-50 text-rose-700"
-                    : "border-amber-200 bg-amber-50 text-amber-800"
-                }`}
-              >
-                {collectionHealthMessage(data.metadata.collectionHealth)}
-              </div>
+            {bulkState.status !== "completed" ? (
+              <button type="button" disabled={bulkBusy} onClick={() => void resumeBulkJob()} className="mt-2 rounded-lg border border-violet-200 bg-white px-3 py-1.5 font-black text-violet-700">
+                ادامه پردازش همین job
+              </button>
             ) : null}
+            {bulkState.failed > 0 && bulkState.status === "completed" ? <button type="button" disabled={bulkBusy} onClick={() => void retryBulkFailures()} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-black text-rose-600">تلاش دوباره فقط برای خطاها</button> : null}
           </div>
         ) : null}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          {savedViews.length ? (
-            <div className="mb-4 flex flex-wrap gap-2">
-              <span className="self-center text-xs font-black text-slate-500">نماهای ذخیره‌شده:</span>
-              {savedViews.map((view) => (
-                <span key={view.id} className="inline-flex overflow-hidden rounded-xl border border-violet-100 bg-violet-50">
-                  <button type="button" onClick={() => applySavedView(view)} className="px-3 py-2 text-xs font-black text-violet-700">{view.name}</button>
-                  <button type="button" aria-label={`حذف نمای ${view.name}`} onClick={() => setSavedViews((current) => current.filter((item) => item.id !== view.id))} className="border-r border-violet-100 px-2 text-xs font-black text-rose-600">×</button>
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو نام، slug یا ID" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400" />
-            <input value={owner} onChange={(event) => setOwner(event.target.value)} placeholder="مالک یا workspace" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400" />
-            <select value={sp.get("status") || ""} onChange={(event) => setParam("status", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="">همه وضعیت‌ها</option>
-              {Object.entries(statusLabel).filter(([key]) => key !== "removed").map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-            </select>
-            <input value={sp.get("category") || ""} onChange={(event) => setParam("category", event.target.value)} placeholder="دسته‌بندی" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
-
-            <select value={sp.get("metricFilter") || ""} onChange={(event) => setParam("metricFilter", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="">همه وضعیت‌های تحلیلی</option>
-              <option value="growing">در حال رشد</option>
-              <option value="declining">در حال افت</option>
-              <option value="no_views">بدون بازدید</option>
-              <option value="no_clicks">بدون کلیک خروجی</option>
-            </select>
-            <select value={sp.get("source") || ""} onChange={(event) => setParam("source", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="">همه منابع ورود</option>
-              <option value="search">جست‌وجو</option>
-              <option value="social">شبکه اجتماعی</option>
-              <option value="referral">ارجاع</option>
-              <option value="campaign">کمپین</option>
-              <option value="direct_or_unknown">مستقیم/نامشخص</option>
-            </select>
-            <select value={sp.get("coverage") || ""} onChange={(event) => setParam("coverage", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="">همه وضعیت‌های پوشش</option>
-              <option value="insufficient">پوشش ناکافی برای مقایسه</option>
-              <option value="partial">داده ناقص در بازه فعلی</option>
-              <option value="no_data">فاقد پوشش در بازه فعلی</option>
-            </select>
-            <select value={sp.get("sort") || "updatedAt"} onChange={(event) => setParam("sort", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="updatedAt">آخرین ویرایش</option>
-              <option value="publishedAt">زمان انتشار</option>
-              <option value="views">بازدید بازه</option>
-              <option value="outbound">کلیک خروجی</option>
-              <option value="followers">دنبال‌کننده فعال</option>
-              <option value="growth">رشد/افت</option>
-              <option value="title">نام محصول</option>
-            </select>
-
-            <select value={sp.get("direction") || "desc"} onChange={(event) => setParam("direction", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="desc">نزولی</option>
-              <option value="asc">صعودی</option>
-            </select>
-            <select value={timeField} onChange={(event) => setParam("timeField", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              <option value="updatedAt">ستون زمان: آخرین ویرایش</option>
-              <option value="publishedAt">ستون زمان: انتشار</option>
-            </select>
-            <select value={String(pageSize)} onChange={(event) => setParam("pageSize", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-              {[25, 50, 100].map((value) => <option key={value} value={value}>{value.toLocaleString("fa-IR")} ردیف</option>)}
-            </select>
-            <label className="grid gap-1 text-xs font-black text-slate-500">شروع بازه گزارش<input type="date" value={sp.get("from") || ""} onChange={(event) => setParam("from", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
-            <label className="grid gap-1 text-xs font-black text-slate-500">پایان بازه گزارش (غیرشامل)<input type="date" value={sp.get("to") || ""} onChange={(event) => setParam("to", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
-            <label className="grid gap-1 text-xs font-black text-slate-500">انتشار از<input type="date" value={sp.get("publishedFrom") || ""} onChange={(event) => setParam("publishedFrom", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
-            <label className="grid gap-1 text-xs font-black text-slate-500">انتشار تا<input type="date" value={sp.get("publishedTo") || ""} onChange={(event) => setParam("publishedTo", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
-            <button type="button" onClick={clearFilters} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-black text-slate-600 hover:bg-slate-50">پاک کردن فیلترها</button>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!pageIds.length} onClick={togglePageSelection} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black disabled:opacity-40">
-              {allPageSelected ? "لغو انتخاب این صفحه" : "انتخاب این صفحه"}
-            </button>
-            <button type="button" disabled={!data?.totalFiltered} onClick={() => { setAllFilteredSelected(true); setSelectedIds(new Set()); }} className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 disabled:opacity-40">
-              انتخاب همه {data?.totalFiltered.toLocaleString("fa-IR") || "۰"} نتیجه فیلترشده
-            </button>
-            {selectionCount ? (
-              <button type="button" onClick={() => { setAllFilteredSelected(false); setSelectedIds(new Set()); }} className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-black text-rose-600">
-                لغو {selectionCount.toLocaleString("fa-IR")} انتخاب
-              </button>
-            ) : null}
-            <span className="text-xs font-bold text-slate-500">
-              {allFilteredSelected ? "حالت انتخاب: snapshot همه نتایج فیلترشده" : "حالت انتخاب: ردیف‌های انتخاب‌شده"}
-            </span>
-          </div>
-
-          {resumableBulkJobId && !bulkState ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-              <span className="text-xs font-bold text-slate-500">یک عملیات گروهی ناتمام برای این صفحه ذخیره شده است.</span>
-              <button type="button" disabled={bulkBusy} onClick={() => void resumePersistedBulkJob()} className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 disabled:opacity-50">
-                ادامه عملیات قبلی
-              </button>
-              <button type="button" disabled={bulkBusy} onClick={() => setBulkJobUrl(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black text-slate-500 disabled:opacity-50">
-                فراموش کردن شناسه job
-              </button>
-            </div>
-          ) : null}
-
-          {selectionCount > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-              {data?.capabilities.bulkApprove ? <button type="button" disabled={bulkBusy} onClick={() => void startBulk("approve")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-50">تأیید گروهی</button> : null}
-              {data?.capabilities.bulkPause ? <button type="button" disabled={bulkBusy} onClick={() => void startBulk("pause")} className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-black text-white disabled:opacity-50">توقف گروهی</button> : null}
-              {data?.capabilities.bulkCategory ? (
-                <>
-                  <input value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)} placeholder="دسته جدید" className="rounded-xl border border-slate-200 px-3 py-2 text-xs" />
-                  <button type="button" disabled={bulkBusy || !bulkCategory.trim()} onClick={() => void startBulk("category")} className="rounded-xl bg-violet-600 px-3 py-2 text-xs font-black text-white disabled:opacity-50">تغییر دسته گروهی</button>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {bulkState ? (
-            <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-600">
-              <div className="flex flex-wrap justify-between gap-2">
-                <span>پردازش: {bulkState.processed.toLocaleString("fa-IR")} / {bulkState.total.toLocaleString("fa-IR")}</span>
-                <span>موفق: {bulkState.updated.toLocaleString("fa-IR")} · درخواست تأیید دوم: {bulkState.approvalRequested.toLocaleString("fa-IR")} · خطا: {bulkState.failed.toLocaleString("fa-IR")}</span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-violet-600" style={{ width: `${bulkState.total ? Math.round((bulkState.processed / bulkState.total) * 100) : 0}%` }} /></div>
-              {bulkState.results.length ? (
-                <details className="mt-3 rounded-xl border border-slate-200 bg-white p-2">
-                  <summary className="cursor-pointer text-[11px] font-black text-slate-600">
-                    نتیجه ردیف‌ها ({bulkState.results.length.toLocaleString("fa-IR")})
-                  </summary>
-                  <div className="mt-2 max-h-52 space-y-1 overflow-auto">
-                    {bulkState.results.slice(-100).map((result) => (
-                      <div key={`${result.id}-${result.status}`} className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-2.5 py-2">
-                        <span dir="ltr" className="font-mono text-[10px] text-slate-500">{result.id}</span>
-                        <span className={`text-[10px] font-black ${result.status === "failed" ? "text-rose-600" : result.status === "approval_requested" ? "text-amber-600" : "text-emerald-600"}`}>
-                          {result.status === "failed" ? `خطا${result.message ? `: ${result.message}` : ""}` : result.status === "approval_requested" ? "درخواست تأیید دوم ثبت شد" : "اعمال شد"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              ) : null}
-              {bulkState.status !== "completed" ? (
-                <button type="button" disabled={bulkBusy} onClick={() => void resumeBulkJob()} className="mt-2 rounded-lg border border-violet-200 bg-white px-3 py-1.5 font-black text-violet-700">
-                  ادامه پردازش همین job
-                </button>
-              ) : null}
-              {bulkState.failed > 0 && bulkState.status === "completed" ? <button type="button" disabled={bulkBusy} onClick={() => void retryBulkFailures()} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-black text-rose-600">تلاش دوباره فقط برای خطاها</button> : null}
-            </div>
-          ) : null}
-          {bulkError ? <p role="alert" className="mt-3 text-xs font-black text-rose-600">{bulkError}</p> : null}
-        </section>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {bulkError ? <p role="alert" className="mt-3 text-xs font-black text-rose-600">{bulkError}</p> : null}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <details className="relative">
             <summary className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600">نمایش جدول</summary>
-            <div className="absolute left-0 z-20 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+            <div className="admin-scrollbar mt-2 max-h-72 w-56 max-w-full overflow-auto rounded-xl border border-slate-200 bg-white p-3 sm:absolute sm:right-0 sm:z-20">
               <p className="mb-2 text-xs font-black text-slate-500">تراکم</p>
               <div className="flex gap-2">
                 {(["comfortable", "compact"] as const).map((density) => <button key={density} type="button" onClick={() => setTablePrefs((current) => ({ ...current, density }))} className={`rounded-lg px-2 py-1.5 text-xs font-black ${tablePrefs.density === density ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-600"}`}>{density === "compact" ? "فشرده" : "راحت"}</button>)}
@@ -882,21 +851,20 @@ export default function ProductAnalyticsAdminClient() {
               ))}
             </div>
           </details>
-          <span className="text-xs font-bold text-slate-400">تنظیمات نمایش در همین مرورگر نگهداری می‌شود.</span>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="mt-3 min-w-0 rounded-xl border border-slate-200">
           {error ? (
             <div className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-bold text-rose-600">
               <span>{error}</span>
               <button type="button" onClick={() => { setLoading(true); setReloadKey((value) => value + 1); }} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-black">تلاش دوباره</button>
             </div>
           ) : null}
-          <div className="overflow-x-auto">
-            <table className="min-w-[1220px] w-full text-right text-sm">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-black text-slate-500">
+          <div role="region" aria-label="نتایج محصولات" aria-busy={loading} tabIndex={0} className="admin-scrollbar overflow-x-auto">
+            <table aria-label="محصولات" className={`${styles.table} w-full text-right text-sm`}>
+              <thead className="bg-slate-50 text-xs font-black text-slate-600">
                 <tr>
-                  <th className={cellPadding}><input type="checkbox" aria-label="انتخاب ردیف‌های این صفحه" checked={allPageSelected || allFilteredSelected} onChange={togglePageSelection} /></th>
+                  <th className={cellPadding}><input type="checkbox" aria-label="انتخاب ردیف‌های این صفحه" disabled={loading || !pageIds.length} checked={allPageSelected || allFilteredSelected} onChange={togglePageSelection} /></th>
                   <th className={cellPadding}>محصول</th>
                   <th className={cellPadding}>وضعیت</th>
                   <th className={cellPadding}>مالک</th>
@@ -924,7 +892,7 @@ export default function ProductAnalyticsAdminClient() {
               <tbody className="divide-y divide-slate-100">
                 {loading && !data ? (
                   <tr><td colSpan={tableColumnCount} className="p-8 text-center text-slate-400">در حال بارگذاری…</td></tr>
-                ) : (data?.items || []).length === 0 ? (
+                ) : error && !data ? null : (data?.items || []).length === 0 ? (
                   <tr>
                     <td colSpan={tableColumnCount} className="p-10 text-center">
                       <p className="font-black text-slate-600">{hasActiveFilter ? "هیچ محصولی با فیلترهای فعلی پیدا نشد." : "هنوز محصولی برای مدیریت وجود ندارد."}</p>
@@ -933,8 +901,8 @@ export default function ProductAnalyticsAdminClient() {
                   </tr>
                 ) : (data?.items || []).map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
-                    <td className={cellPadding}><input type="checkbox" aria-label={`انتخاب ${row.title}`} checked={allFilteredSelected || selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} /></td>
-                    <td className={cellPadding}>
+                    <td className={cellPadding} data-product-selection><input type="checkbox" aria-label={`انتخاب ${row.title}`} disabled={loading} checked={allFilteredSelected || selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} /></td>
+                    <td className={cellPadding} data-product-identity>
                       <div className="flex min-w-0 items-center gap-3">
                         {row.coverImage ? (
                           <RuntimeImage src={row.coverImage} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl object-cover" />
@@ -944,43 +912,41 @@ export default function ProductAnalyticsAdminClient() {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <div className="truncate font-black text-slate-900">{row.title}</div>
-                          <div className="mt-1 truncate text-[11px] font-mono text-slate-400">{row.slug}</div>
-                          {data?.capabilities.deleteProduct ? (
-                            <button type="button" onClick={() => openDelete(row)}
-                              className="mt-2 inline-flex min-h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-black text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">
-                              حذف محصول
-                            </button>
-                          ) : null}
+                          <Link href={`/admin/products/${encodeURIComponent(row.id)}`} className="block break-words font-black text-slate-950 hover:text-violet-700">{row.title}</Link>
+                          <div dir="ltr" className="mt-1 truncate text-right font-mono text-[11px] text-slate-500">{row.slug}</div>
                         </div>
                       </div>
                     </td>
-                    <td className={`${cellPadding} font-bold`}>{displayStatus(row)}</td>
-                    <td className={cellPadding}>{row.ownerName || "—"}</td>
-                    <td className={cellPadding}>{row.category || "—"}</td>
-                    <td className={`${cellPadding} font-black`}>{metricNumber(row.validViews)}</td>
-                    {showOptional("uniqueVisitors") ? <td className={cellPadding}>{metricNumber(row.uniqueVisitors)}</td> : null}
-                    {showOptional("sessions") ? <td className={cellPadding}>{metricNumber(row.sessions)}</td> : null}
-                    {showOptional("cardImpressions") ? <td className={cellPadding}>{metricNumber(row.cardImpressions)}</td> : null}
-                    {showOptional("cardClicks") ? <td className={cellPadding}>{metricNumber(row.cardClicks)}</td> : null}
-                    {showOptional("cardCtr") ? <td className={cellPadding}>{metricRate(row.cardCtr)}</td> : null}
-                    {showOptional("activeSaves") ? <td className={cellPadding}>{row.activeSaves.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("activeSupports") ? <td className={cellPadding}>{row.activeSupports.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("activeVotes") ? <td className={cellPadding}>{row.activeVotes.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("reactions") ? <td className={cellPadding}>{row.reactionCount.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("discussions") ? <td className={cellPadding}>{row.discussionCount.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("dominantSource") ? <td className={cellPadding}>{analyticsAvailable ? `${dominantSourceLabel(row.dominantSource)}${analyticsPartial ? " · ناقص" : ""}` : "فاقد پوشش"}</td> : null}
-                    {showOptional("sessionOutboundRate") ? <td className={cellPadding}>{metricRate(row.sessionOutboundRate)}</td> : null}
-                    <td className={cellPadding}>{metricNumber(row.outboundClicks)}</td>
-                    <td className={cellPadding}>{growthLabel(row.growth)}</td>
-                    <td className={cellPadding}>{row.activeFollowers.toLocaleString("fa-IR")}</td>
-                    <td className={cellPadding}>{formatDate(timeField === "publishedAt" ? row.publishedAt : row.updatedAt)}</td>
-                    <td className={cellPadding}>
-                      <div className="flex gap-2">
-                        <Link href={`/admin/products/${row.id}/analytics?returnTo=${encodeURIComponent(returnTo)}`} className="font-black text-violet-700">تحلیل</Link>
-                        <Link href={`/admin/products/${row.id}`} className="font-black text-slate-600">ویرایش</Link>
+                    <td className={cellPadding} data-label="وضعیت">
+                      <Badge tone={row.status === "published" ? "emerald" : ["pending_review", "needs_edit"].includes(row.status) ? "amber" : "slate"}>{displayStatus(row)}</Badge>
+                    </td>
+                    <td className={cellPadding} data-label="مالک">{row.ownerName || "—"}</td>
+                    <td className={cellPadding} data-label="دسته‌بندی">{row.category || "—"}</td>
+                    <td className={`${cellPadding} font-black`} data-label="بازدید معتبر">{metricNumber(row.validViews)}</td>
+                    {showOptional("uniqueVisitors") ? <td className={cellPadding} data-label="بازدیدکننده یکتا">{metricNumber(row.uniqueVisitors)}</td> : null}
+                    {showOptional("sessions") ? <td className={cellPadding} data-label="نشست">{metricNumber(row.sessions)}</td> : null}
+                    {showOptional("cardImpressions") ? <td className={cellPadding} data-label="نمایش کارت">{metricNumber(row.cardImpressions)}</td> : null}
+                    {showOptional("cardClicks") ? <td className={cellPadding} data-label="کلیک کارت">{metricNumber(row.cardClicks)}</td> : null}
+                    {showOptional("cardCtr") ? <td className={cellPadding} data-label="نرخ کلیک کارت">{metricRate(row.cardCtr)}</td> : null}
+                    {showOptional("activeSaves") ? <td className={cellPadding} data-label="ذخیره فعال">{row.activeSaves.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("activeSupports") ? <td className={cellPadding} data-label="حمایت فعال">{row.activeSupports.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("activeVotes") ? <td className={cellPadding} data-label="رأی فعال">{row.activeVotes.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("reactions") ? <td className={cellPadding} data-label="واکنش">{row.reactionCount.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("discussions") ? <td className={cellPadding} data-label="گفت‌وگو">{row.discussionCount.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("dominantSource") ? <td className={cellPadding} data-label="منبع غالب">{analyticsAvailable ? `${dominantSourceLabel(row.dominantSource)}${analyticsPartial ? " · ناقص" : ""}` : "فاقد پوشش"}</td> : null}
+                    {showOptional("sessionOutboundRate") ? <td className={cellPadding} data-label="نرخ خروج نشست">{metricRate(row.sessionOutboundRate)}</td> : null}
+                    <td className={cellPadding} data-label="کلیک خروجی">{metricNumber(row.outboundClicks)}</td>
+                    <td className={cellPadding} data-label="رشد یا افت">{growthLabel(row.growth)}</td>
+                    <td className={cellPadding} data-label="دنبال‌کننده فعال">{row.activeFollowers.toLocaleString("fa-IR")}</td>
+                    <td className={cellPadding} data-label={timeField === "publishedAt" ? "زمان انتشار" : "آخرین ویرایش"}>{formatDate(timeField === "publishedAt" ? row.publishedAt : row.updatedAt)}</td>
+                    <td className={cellPadding} data-product-actions>
+                      <div className="flex flex-wrap gap-2">
+                        <Link href={`/admin/products/${encodeURIComponent(row.id)}`} className="admin-soft-link min-h-9 bg-violet-50 text-violet-700 ring-violet-100">
+                          {row.status === "pending_review" ? "بررسی محصول" : "جزئیات"}
+                        </Link>
+                        <Link href={`/admin/products/${encodeURIComponent(row.id)}/analytics?returnTo=${encodeURIComponent(returnTo)}`} className="admin-soft-link min-h-9 bg-slate-50 text-slate-700 ring-slate-200">تحلیل</Link>
                         {data?.capabilities.deleteProduct ? (
-                          <button type="button" onClick={() => openDelete(row)} className="font-black text-rose-700 hover:text-rose-900">
+                          <button type="button" aria-label={`حذف محصول ${row.title}`} disabled={loading} onClick={() => openDelete(row)} className="admin-soft-link min-h-9 bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100 disabled:opacity-50">
                             حذف
                           </button>
                         ) : null}
@@ -991,13 +957,81 @@ export default function ProductAnalyticsAdminClient() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm">
-            <button disabled={page <= 1} onClick={() => setParam("page", String(page - 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">قبلی</button>
-            <span className="font-bold text-slate-500">صفحه {page.toLocaleString("fa-IR")} از {pages.toLocaleString("fa-IR")}</span>
-            <button disabled={page >= pages} onClick={() => setParam("page", String(page + 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">بعدی</button>
-          </div>
         </div>
-      </div>
+        <div className="mt-3">
+          <AdminPagination
+            page={page}
+            pageSize={pageSize}
+            total={data?.totalFiltered || 0}
+            disabled={loading}
+            onPageChange={(nextPage) => setParam("page", String(nextPage))}
+          />
+        </div>
+      </Card>
+
+      {data ? (
+        <details className="group admin-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-black marker:content-none [&::-webkit-details-marker]:hidden">
+            گزارش عملکرد و کیفیت داده
+            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-slate-100 p-4">
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {[
+                { label: "محصولات نتیجه", value: data.totalFiltered, analytics: false },
+                { label: "بازدید معتبر", value: data.summary.validViews, analytics: true },
+                { label: "بازدیدکننده یکتا", value: data.summary.uniqueVisitors, analytics: true },
+                { label: "نشست", value: data.summary.sessions, analytics: true },
+                { label: "کلیک خروجی", value: data.summary.outboundClicks, analytics: true },
+              ].map((item) => (
+                <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="text-xs font-black text-slate-500">{item.label}</div>
+                  <div className="mt-2 text-2xl font-black text-slate-950">
+                    {item.analytics && data.metadata.coverage === "no_data"
+                      ? "هنوز داده‌ای نیست"
+                      : item.value.toLocaleString("fa-IR")}
+                  </div>
+                </div>
+              ))}
+            </section>
+
+          {data?.metadata ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-500">
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">کیفیت داده: {qualityLabel(data.metadata.dataQuality.state)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش بازه: {coverageLabel(data.metadata.coverage)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">سلامت ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">بازه: {formatDate(data.metadata.range.from)} تا {formatDate(data.metadata.range.to)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">مقایسه: {formatDate(data.metadata.comparisonRange.from)} تا {formatDate(data.metadata.comparisonRange.to)}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5">منطقه زمانی: {data.metadata.timezone}</span>
+                {data.metadata.dataStartAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">شروع داده معتبر: {formatDate(data.metadata.dataStartAt)}</span> : null}
+                {data.metadata.lastEventReceivedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین رویداد: {formatDate(data.metadata.lastEventReceivedAt)}</span> : null}
+                {data.metadata.lastAggregatedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین تجمیع: {formatDate(data.metadata.lastAggregatedAt)}</span> : null}
+                {data.metadata.aggregationLagMinutes != null ? <span className="rounded-full bg-slate-100 px-3 py-1.5">فاصله از آخرین تجمیع: {data.metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه</span> : null}
+              </div>
+              {data.metadata.dataQuality.state === "incomplete" ? (
+                <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
+                  داده ناقص است؛ درصد رشد فقط برای ردیف‌هایی نمایش داده می‌شود که بازه قبلی واقعاً قابل مقایسه باشد. صفر برای بخش‌های قبل از شروع جمع‌آوری ساخته نمی‌شود.
+                </div>
+              ) : null}
+              {collectionHealthMessage(data.metadata.collectionHealth) ? (
+                <div
+                  role={data.metadata.collectionHealth.state === "degraded" ? "alert" : "status"}
+                  className={`rounded-2xl border px-4 py-3 text-xs font-bold leading-6 ${
+                    data.metadata.collectionHealth.state === "degraded"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {collectionHealthMessage(data.metadata.collectionHealth)}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          </div>
+        </details>
+      ) : null}
 
       {deleteCandidate ? (
         <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm"
@@ -1030,6 +1064,6 @@ export default function ProductAnalyticsAdminClient() {
           </section>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

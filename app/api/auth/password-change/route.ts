@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { changeUserPassword } from "@/lib/auth/user-password";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { emitNotificationEvent } from "@/lib/notifications/events";
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ message: "درخواست از نشانی معتبر رواج ارسال نشده است." }, { status: 403 });
+  }
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای تغییر رمز باید وارد حساب شوید." }, { status: 401 });
 
@@ -23,7 +27,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await changeUserPassword(userId, password);
+    const result = await changeUserPassword(userId, password, { requireTemporary: true });
     if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
     await emitNotificationEvent({
       eventKey: `account-security:${userId}:forced-password-changed:${Date.now()}`,
@@ -37,6 +41,12 @@ export async function POST(request: Request) {
     await destroySession();
     return NextResponse.json({ ok: true, redirectTo: "/auth", message: "رمز عبور تغییر کرد. برای ادامه دوباره وارد شوید." });
   } catch (error) {
+    if (error instanceof Error && ["TEMPORARY_PASSWORD_REQUIRED", "PASSWORD_CREDENTIAL_NOT_FOUND"].includes(error.message)) {
+      return NextResponse.json({ message: "این مسیر برای تغییر رمز موقت است. برای تغییر رمز از تنظیمات حساب استفاده کن." }, { status: 403 });
+    }
+    if (error instanceof Error && error.message === "PASSWORD_CREDENTIAL_CHANGED") {
+      return NextResponse.json({ message: "وضعیت رمز عبور تغییر کرده است. دوباره وارد شو." }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {
       return NextResponse.json({ message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." }, { status: 409 });
     }
