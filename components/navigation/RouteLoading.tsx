@@ -53,7 +53,7 @@ export function RouteLoading({ kind, label, embedded = false, routeBoundary = fa
   const isForm = kind === "product" || kind === "need" || kind === "campaign";
   const publicKind = isPublicSkeleton(kind) ? kind : null;
   const width = kind === "article" ? "max-w-[1200px]" : kind === "blog-list" ? "max-w-[1280px]" : kind === "list" ? "max-w-[1760px]" : kind === "needs-list" || kind === "campaigns" || kind === "need-detail" ? "max-w-[1560px]" : kind === "campaign-detail" ? "max-w-[1600px]" : "max-w-[1500px]";
-  const layout = embedded ? "w-full" : publicKind ? `mx-auto w-full ${width} px-3 py-4 sm:px-5 lg:px-8` : "mx-auto w-full max-w-7xl p-4 sm:p-8";
+  const layout = embedded || kind === "home" ? "w-full" : publicKind ? `mx-auto w-full ${width} px-3 py-4 sm:px-5 lg:px-8` : "mx-auto w-full max-w-7xl p-4 sm:p-8";
   return (
     <section dir="rtl" data-route-loading={kind} data-route-boundary-loading={routeBoundary || undefined} aria-busy="true" className={routeBoundary ? `${layout} ${styles.routeBoundary}` : layout}>
       <span role="status" className="sr-only">{label}</span>
