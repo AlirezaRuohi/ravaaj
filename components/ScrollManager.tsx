@@ -80,7 +80,7 @@ export default function ScrollManager() {
     }
     currentKey.current = key;
     if (isAdminPath()) return;
-    scrollPageTo(0);
+    scrollPageTo(0, pathname === "/");
   }, [pathname]);
 
   return null;

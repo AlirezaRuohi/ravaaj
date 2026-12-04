@@ -7,8 +7,13 @@
   background: #fbf9ff;
 }
 
-:global(body):has(.surface) :global(:is(main, footer, [data-navigation-content])) {
+:global(body):has(.surface) :global([data-navigation-masked]) {
   visibility: hidden;
+  opacity: 0;
+}
+
+:global(body:has(#site-header)) .homeHeader {
+  display: none;
 }
 
 :global(body:has(#site-header)) .routeBoundary {
