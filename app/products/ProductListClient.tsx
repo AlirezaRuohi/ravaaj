@@ -1630,7 +1630,8 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
                 alt={`تصویر محصول ${product.name}`}
                 optimizeManagedMedia
                 sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
-                loading="lazy"
+                loading={isFirst ? "eager" : "lazy"}
+                fetchPriority={isFirst ? "high" : "auto"}
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
               />

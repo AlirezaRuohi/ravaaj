@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     title: "وضعیت سرویس‌های رواج",
     description: "وضعیت زنده زیرساخت و سرویس‌های اصلی رواج.",
   },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: true },
 };
 
 export default function StatusLayout({ children }: { children: ReactNode }) {
