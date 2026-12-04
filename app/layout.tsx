@@ -3,14 +3,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
 import { NavigationProgress } from "@/components/navigation/NavigationProgress";
-import GlobalTooltip from "@/components/GlobalTooltip";
+import DeferredEnhancements from "@/components/layout/DeferredEnhancements";
 import ScrollManager from "@/components/ScrollManager";
 import SmoothScroll from "@/components/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import PwaRegistrar from "@/components/PwaRegistrar";
 import ConnectivityMonitor from "@/components/connectivity/ConnectivityMonitor";
-import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import { SiteNoticeBanner } from "@/components/notifications/SiteNoticeBanner";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
@@ -98,13 +96,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ProductAnalyticsRuntime />
         <SmoothScroll />
         <ScrollManager />
-        <PwaRegistrar />
+        <DeferredEnhancements />
         <ConnectivityMonitor />
-        <MediaUploadProgress />
         {children}
         <SiteNoticeBanner />
         <SessionExpiryToast />
-        <GlobalTooltip />
         {process.env.VERCEL === "1" ? (
           <>
             <Analytics />
