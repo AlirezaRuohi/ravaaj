@@ -75,9 +75,9 @@ export default async function ProductCategoryHubPage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <RavajHeader />
-      <main dir="rtl" lang="fa" className="min-h-screen bg-[#FBFAFF] px-4 py-10 text-slate-950 sm:px-8 sm:py-14">
+      <main dir="rtl" lang="fa" className="min-h-screen bg-[#FBFAFF] px-4 pb-10 pt-[calc(var(--site-header-height)_+_1rem)] text-slate-950 sm:px-8 sm:pb-14">
         <div className="mx-auto max-w-6xl">
-          <nav aria-label="مسیر صفحه" className="mb-8 flex flex-wrap gap-3 text-xs font-bold text-violet-700">
+          <nav aria-label="مسیر صفحه" className="mb-4 flex flex-wrap gap-3 text-xs font-bold text-violet-700">
             <Link href="/">رواج</Link><span aria-hidden="true">/</span>
             <Link href="/categories">دسته‌بندی‌ها</Link><span aria-hidden="true">/</span>
             <span aria-current="page" className="text-slate-600">{hub.title}</span>
