@@ -5,11 +5,6 @@ import { useEffect, useState } from "react";
 
 const GlobalTooltip = dynamic(() => import("@/components/GlobalTooltip"), { ssr: false });
 const PwaRegistrar = dynamic(() => import("@/components/PwaRegistrar"), { ssr: false });
-const MediaUploadProgress = dynamic(
-  () => import("@/components/media/MediaUploadProgress").then((module) => module.MediaUploadProgress),
-  { ssr: false },
-);
-
 type IdleWindow = Window & {
   requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
   cancelIdleCallback?: (handle: number) => void;
@@ -40,5 +35,5 @@ export default function DeferredEnhancements() {
   }, []);
 
   if (!ready) return null;
-  return <><PwaRegistrar /><MediaUploadProgress /><GlobalTooltip /></>;
+  return <><PwaRegistrar /><GlobalTooltip /></>;
 }
