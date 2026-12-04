@@ -99,9 +99,6 @@ test("dashboard phase 7 survives a 200 percent zoom equivalent without horizonta
 for (const width of [390, 1440]) {
   test(`returning from the dashboard uses the home header and hero spacing at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
-    await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
-    const documentTime = await page.evaluate(() => performance.timeOrigin);
     let releaseHome = () => {};
     const holdHome = new Promise<void>((resolve) => { releaseHome = resolve; });
     await page.route((url) => url.pathname === "/", async (route) => {
@@ -110,6 +107,9 @@ for (const width of [390, 1440]) {
     });
 
     try {
+      await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
+      await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
+      const documentTime = await page.evaluate(() => performance.timeOrigin);
       if (width < 1024) await page.getByRole("button", { name: "باز کردن منو", exact: true }).click();
       await page.getByRole("link", { name: "رفتن به صفحه اصلی رواج", exact: true }).click({ noWaitAfter: true });
       const surface = page.locator("[data-navigation-placeholder]");
