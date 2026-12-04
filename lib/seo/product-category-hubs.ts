@@ -6,7 +6,7 @@ const EDITORIAL = {
     aliases: ["بهره‌وری و مدیریت کسب‌وکار", "کسب‌وکار و بهره‌وری", "بهره‌وری"],
     focus: "برای انتخاب ابزارهای مدیریت کار و عملیات، ابتدا روشن کنید چه کاری تکراری است، چه کسانی با ابزار کار می‌کنند و آیا انتقال اطلاعات از روش فعلی ممکن است.",
     checklist: ["مدیریت دسترسی و همکاری اعضای تیم", "امکان انتقال یا خروجی گرفتن از داده‌ها", "تناسب جریان کار واقعی با امکانات محصول"],
-    blogKeys: ["operations", "product"],
+    blogKeys: ["operations", "growth"],
   },
   "marketing-sales": {
     aliases: ["بازاریابی و فروش", "فروش و بازاریابی"],
@@ -52,6 +52,15 @@ export type ProductCategoryHub = (typeof PRODUCT_CATEGORY_HUBS)[number];
 export function getProductCategoryHub(slug: string | null | undefined) {
   if (!slug) return null;
   return PRODUCT_CATEGORY_HUBS.find((hub) => hub.slug === slug) ?? null;
+}
+
+export function getRelatedArticlesForProductCategoryHub<T extends { slug: string; categoryKey: string }>(
+  hub: ProductCategoryHub,
+  articles: readonly T[],
+  limit = 3,
+): T[] {
+  const categoryKeys = new Set<string>(hub.blogKeys);
+  return articles.filter((article) => categoryKeys.has(article.categoryKey)).slice(0, Math.max(0, limit));
 }
 
 export function productCategoryHubForLabel(label: string | null | undefined) {

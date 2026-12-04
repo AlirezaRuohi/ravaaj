@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MIN_CATEGORY_HUB_PRODUCTS, PRODUCT_CATEGORY_HUBS, blogCategoryHubSlug,
-  filterEligibleCategoryProducts, getProductCategoryHub, hasEnoughCategoryContent,
+  filterEligibleCategoryProducts, getProductCategoryHub, getRelatedArticlesForProductCategoryHub, hasEnoughCategoryContent,
   productCategoryHubForLabel,
   type CategoryProductCandidate,
 } from "./product-category-hubs";
@@ -51,4 +51,26 @@ test("category page and sitemap require two distinct approved, genuinely indexab
   assert.ok(hasEnoughCategoryContent(eligible));
   assert.equal(hasEnoughCategoryContent([valid("real-1")]), false);
   assert.equal(hasEnoughCategoryContent([]), false);
+});
+
+
+test("category hubs link to articles from their own editorial topics", () => {
+  const development = getProductCategoryHub("development-product")!;
+  const business = getProductCategoryHub("productivity-business")!;
+  const articles = [
+    { slug: "growth-guide", categoryKey: "growth" },
+    { slug: "product-guide", categoryKey: "product" },
+    { slug: "operations-guide", categoryKey: "operations" },
+    { slug: "marketing-guide", categoryKey: "marketing" },
+  ];
+
+  assert.deepEqual(
+    getRelatedArticlesForProductCategoryHub(development, articles).map((article) => article.slug),
+    ["product-guide", "operations-guide"],
+  );
+  assert.deepEqual(
+    getRelatedArticlesForProductCategoryHub(business, articles).map((article) => article.slug),
+    ["growth-guide", "operations-guide"],
+  );
+  assert.equal(getRelatedArticlesForProductCategoryHub(development, articles, 1).length, 1);
 });

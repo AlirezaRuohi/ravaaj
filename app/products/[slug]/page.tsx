@@ -18,7 +18,7 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
-import { listPublishedBlogArticles } from "@/lib/blog/article-store";
+import { listPublishedBlogArticlesByCategoryKeys } from "@/lib/blog/article-store";
 import Link from "next/link";
 import { getFeaturedProductSeo } from "@/lib/seo/featured-product-seo";
 import { createBreadcrumbList, createDirectoryEntity } from "@/lib/seo/directory-structured-data";
@@ -135,7 +135,7 @@ async function ProductPageContent({ slug, userId, product }: {
     linkedHub && publicProductIndexingDecision(product).indexable
       ? getQualifiedProductCategoryHub(linkedHub.slug)
       : Promise.resolve(null),
-    linkedHub ? listPublishedBlogArticles() : Promise.resolve([]),
+    linkedHub ? listPublishedBlogArticlesByCategoryKeys(linkedHub.blogKeys, 2) : Promise.resolve([]),
   ]);
   const relevantArticles = linkedHub
     ? publicArticles.filter((article) => linkedHub.blogKeys.some((key) => key === article.categoryKey)).slice(0, 2)

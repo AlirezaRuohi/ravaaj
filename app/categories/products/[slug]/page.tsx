@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
+import { listPublishedBlogArticlesByCategoryKeys } from "@/lib/blog/article-store";
+import { getRelatedArticlesForProductCategoryHub } from "@/lib/seo/product-category-hubs";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
@@ -32,6 +34,8 @@ export default async function ProductCategoryHubPage({ params }: Props) {
   const qualified = await getQualifiedProductCategoryHub(slug);
   if (!qualified) notFound();
 
+  const publicArticles = await listPublishedBlogArticlesByCategoryKeys(qualified.hub.blogKeys, 3).catch(() => []);
+  const relatedArticles = getRelatedArticlesForProductCategoryHub(qualified.hub, publicArticles, 3);
   const { hub, products } = qualified;
   const url = `${SITE_URL}${hub.href}`;
   const structuredData = {
@@ -109,6 +113,23 @@ export default async function ProductCategoryHubPage({ params }: Props) {
               <Link href="/products">همهٔ محصولات</Link>
             </div>
           </section>
+
+          {relatedArticles.length ? (
+            <section aria-labelledby="hub-related-articles-title" className="mt-10">
+              <h2 id="hub-related-articles-title" className="text-2xl font-black text-slate-950">راهنماهای مرتبط با {hub.title}</h2>
+              <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {relatedArticles.map((article) => (
+                  <article key={article.slug} className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm">
+                    <h3 className="text-base font-black leading-8 text-slate-900">
+                      <Link href={`/blog/${encodeURIComponent(article.slug)}`} className="hover:text-violet-700">{article.title}</Link>
+                    </h3>
+                    <p className="mt-3 text-sm leading-7 text-slate-600">{article.excerpt}</p>
+                    <Link href={`/blog/${encodeURIComponent(article.slug)}`} className="mt-4 inline-flex text-sm font-black text-violet-700 underline underline-offset-4">مطالعه راهنما</Link>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </main>
       <RavajFooter />
