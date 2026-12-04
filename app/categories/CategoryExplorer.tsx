@@ -222,6 +222,8 @@ function ExplorerResultCard({
             <ResilientImage
               src={item.image}
               alt={`تصویر ${item.title}`}
+              optimizeManagedMedia
+              sizes="62px"
               loading="lazy"
               fallback={<ActiveKindIcon aria-hidden="true" />}
             />
@@ -547,7 +549,13 @@ export default function CategoryExplorer() {
                   <span className={styles.categoryVisual} aria-hidden="true">
                     <span className={styles.categoryGlow} />
                     {category.image ? (
-                      <ResilientImage src={category.image} alt="" loading="lazy" />
+                      <ResilientImage
+                        src={category.image}
+                        alt=""
+                        optimizeManagedMedia
+                        sizes="(max-width: 560px) 240px, (max-width: 980px) 260px, 320px"
+                        loading="lazy"
+                      />
                     ) : (
                       <Icon />
                     )}

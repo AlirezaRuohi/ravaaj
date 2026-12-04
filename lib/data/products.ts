@@ -533,8 +533,30 @@ const publicProductListSelect = {
   },
 } satisfies Prisma.ProductSelect;
 
-export async function dbCountProducts(options: ProductListOptions = {}) {
+async function loadPublicProductCount(options: ProductListOptions = {}) {
   return prisma.product.count({ where: publicProductWhere(options) });
+}
+
+const cachedPublicProductCount = publicReadCache("product-count", loadPublicProductCount);
+
+export async function dbCountProducts(options: ProductListOptions = {}) {
+  const normalized = {
+    query: options.query?.trim() || undefined,
+    category: options.category?.trim() || undefined,
+    kindGroup: options.kindGroup,
+    primaryKind: options.primaryKind,
+    statusGroups: [...new Set(options.statusGroups ?? [])].sort(),
+    ownerWorkspaceId: options.ownerWorkspaceId?.trim() || undefined,
+  };
+
+  // Free-text searches and owner-scoped counts can create unbounded or private cache keys.
+  // Keep those reads uncached; public directory counts share the same invalidation tag
+  // and 30-second freshness window as the public product list.
+  if (normalized.query || normalized.ownerWorkspaceId) {
+    return loadPublicProductCount(normalized);
+  }
+
+  return cachedPublicProductCount(normalized);
 }
 
 async function loadPublicProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {

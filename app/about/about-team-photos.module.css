@@ -21,12 +21,12 @@
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
-  background-image: url("/images/about/team/alireza-rohi.webp") !important;
+  background-image: url("/_next/image?url=%2Fimages%2Fabout%2Fteam%2Falireza-rohi.webp&w=640&q=75") !important;
   background-position: center 43% !important;
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
-  background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
+  background-image: url("/_next/image?url=%2Fimages%2Fabout%2Fteam%2Fmahyar-shabannia.webp&w=640&q=75") !important;
   background-position: center 15% !important;
 }
 
