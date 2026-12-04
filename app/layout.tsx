@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
 import { NavigationProgress } from "@/components/navigation/NavigationProgress";
+import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import DeferredEnhancements from "@/components/layout/DeferredEnhancements";
 import ScrollManager from "@/components/ScrollManager";
 import SmoothScroll from "@/components/SmoothScroll";
@@ -97,6 +98,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SmoothScroll />
         <ScrollManager />
         <DeferredEnhancements />
+        <MediaUploadProgress />
         <ConnectivityMonitor />
         {children}
         <SiteNoticeBanner />
