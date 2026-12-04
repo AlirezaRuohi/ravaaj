@@ -21,6 +21,7 @@ import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import Link from "next/link";
 import { getFeaturedProductSeo } from "@/lib/seo/featured-product-seo";
+import { createBreadcrumbList, createDirectoryEntity } from "@/lib/seo/directory-structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -156,31 +157,27 @@ async function ProductPageContent({ slug, userId, product }: {
         inLanguage: "fa-IR",
         isPartOf: { "@id": `${siteUrl}#website` },
         publisher: { "@id": `${siteUrl}#organization` },
-        mainEntity: { "@id": `${productUrl}#product` },
+        mainEntity: { "@id": `${productUrl}#entity` },
         breadcrumb: { "@id": `${productUrl}#breadcrumb` },
       },
-      {
-        "@type": "Product",
-        "@id": `${productUrl}#product`,
+      createDirectoryEntity({
         name: product.name,
         description: product.description || product.tagline,
         url: productUrl,
         identifier: product.slug,
-        image: productImages.length ? productImages : undefined,
-        category: product.category || product.kind || undefined,
-        mainEntityOfPage: { "@id": `${productUrl}#webpage` },
-        disambiguatingDescription:
-          [product.category, product.kind].filter(Boolean).join(" — ") || undefined,
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${productUrl}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "رواج", item: siteUrl },
-          { "@type": "ListItem", position: 2, name: "محصولات", item: `${siteUrl}/products` },
-          { "@type": "ListItem", position: 3, name: product.name, item: productUrl },
+        images: productImages,
+        category: product.category,
+        kind: product.kind,
+      }),
+      createBreadcrumbList({
+        id: `${productUrl}#breadcrumb`,
+        name: `مسیر صفحه ${product.name}`,
+        items: [
+          { name: "رواج", url: siteUrl },
+          { name: "محصولات", url: `${siteUrl}/products` },
+          { name: product.name, url: productUrl },
         ],
-      },
+      }),
     ],
   };
 
