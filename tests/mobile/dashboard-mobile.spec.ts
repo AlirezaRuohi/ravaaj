@@ -95,3 +95,46 @@ test("dashboard phase 7 survives a 200 percent zoom equivalent without horizonta
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
 });
+
+for (const width of [390, 1440]) {
+  test(`returning from the dashboard uses the home header and hero spacing at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
+    await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
+    const documentTime = await page.evaluate(() => performance.timeOrigin);
+    let releaseHome = () => {};
+    const holdHome = new Promise<void>((resolve) => { releaseHome = resolve; });
+    await page.route((url) => url.pathname === "/", async (route) => {
+      await holdHome;
+      await route.continue().catch(() => {});
+    });
+
+    try {
+      if (width < 1024) await page.getByRole("button", { name: "باز کردن منو", exact: true }).click();
+      await page.getByRole("link", { name: "رفتن به صفحه اصلی رواج", exact: true }).click({ noWaitAfter: true });
+      const surface = page.locator("[data-navigation-placeholder]");
+      const header = surface.locator("[data-navigation-home-header]");
+      const copy = surface.locator('[data-skeleton-layout="home-discovery"] [data-home-hero-copy]');
+      await expect(header).toBeVisible();
+      await expect(copy).toBeVisible();
+      await expect(page.locator(".dashboard-shell")).toHaveAttribute("inert", "");
+      await expect(page.locator("[data-dashboard-topbar]")).toBeHidden();
+      const headerBox = (await header.boundingBox())!;
+      const copyBox = (await copy.boundingBox())!;
+      const gap = copyBox.y - headerBox.y - headerBox.height;
+      expect(gap).toBeGreaterThanOrEqual(16);
+      expect(gap).toBeLessThanOrEqual(32);
+
+      releaseHome();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.locator("#ravaj-hero-title")).toBeVisible();
+      await expect(surface).toHaveCount(0);
+      const liveCopy = (await page.locator("#ravaj-hero [data-home-hero-copy]").boundingBox())!;
+      const liveHeader = (await page.locator("#site-header").boundingBox())!;
+      expect(Math.abs((liveCopy.y - liveHeader.y - liveHeader.height) - gap)).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTime);
+    } finally {
+      releaseHome();
+    }
+  });
+}

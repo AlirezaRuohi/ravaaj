@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { HomeHeroColumns, homeHeroActions, homeHeroSpacing } from "./HomeHeroColumns";
 
 type RavajHeroProps = {
   className?: string;
@@ -26,7 +27,7 @@ export default function RavajHero({
       id="ravaj-hero"
       aria-labelledby={HERO_TITLE_ID}
       aria-describedby={HERO_DESCRIPTION_ID}
-      className={`relative overflow-visible bg-transparent pt-[85px] pb-10 selection:bg-[#FFF0BF] selection:text-[#111827] sm:pt-[125px] sm:pb-12 md:pt-[105px] md:pb-12 lg:pt-[105px] lg:pb-14 xl:pt-[65px] xl:pb-14 ${className}`}
+      className={`relative overflow-visible bg-transparent selection:bg-[#FFF0BF] selection:text-[#111827] ${homeHeroSpacing} ${className}`}
     >
       <style>{`
         .ravaj-hero-badge {
@@ -443,9 +444,8 @@ export default function RavajHero({
         }
       `}</style>
 
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10 xl:[direction:ltr]">
-        <div className="relative order-2 min-h-[340px] w-full min-w-0 sm:min-h-[500px] lg:min-h-[560px] xl:order-1 xl:min-h-[640px]">
-          {visualSrc ? (
+      <HomeHeroColumns visual={
+          visualSrc ? (
             <ResilientImage
               src={visualSrc}
               alt={visualAlt}
@@ -468,60 +468,57 @@ export default function RavajHero({
               decoding="async"
               className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
             />
-          )}
-        </div>
-
-        <div dir="rtl" className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-start xl:text-right xl:pr-0">
-          <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
-            <span className="ravaj-hero-badge__shine" aria-hidden="true" />
-            <span className="ravaj-hero-badge__text">
-              از یک نیاز واقعی تا محصولی که ارزش ساختن دارد
-            </span>
+          )
+      }>
+        <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
+          <span className="ravaj-hero-badge__shine" aria-hidden="true" />
+          <span className="ravaj-hero-badge__text">
+            از یک نیاز واقعی تا محصولی که ارزش ساختن دارد
           </span>
+        </span>
 
-          <h1
-            id={HERO_TITLE_ID}
-            dir="rtl"
-            className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
+        <h1
+          id={HERO_TITLE_ID}
+          dir="rtl"
+          className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
+        >
+          <span className="block">رواج؛ کشف محصول، ثبت نیاز و همراهی با سازنده‌ها</span>
+        </h1>
+
+        <p
+          id={HERO_DESCRIPTION_ID}
+          dir="rtl"
+          className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
+        >
+          در رواج می‌توانی محصولات تازه را کشف کنی، نیازهایی را که هنوز راه‌حل خوبی ندارند مطرح کنی و با سازنده‌ها از مرحله ایده تا ساخت و عرضه همراه شوی.{" "}
+          سازنده‌ای؟{" "}
+          محصولت را معرفی کن، از کاربران واقعی بازخورد بگیر و بفهم چه چیزی واقعاً ارزش ادامه‌دادن دارد.
+        </p>
+
+        <div className={homeHeroActions}>
+          <Link
+            href={discoverHref}
+            aria-label="کشف محصولات تازه در رواج"
+            data-tooltip="کشف محصولات تازه در رواج"
+            className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
           >
-            <span className="block">رواج؛ کشف محصول، ثبت نیاز و همراهی با سازنده‌ها</span>
-          </h1>
+            <span className="whitespace-nowrap">کشف محصولات</span>
+            <Search className="h-8 w-8 stroke-[2.6]" />
+          </Link>
 
-          <p
-            id={HERO_DESCRIPTION_ID}
-            dir="rtl"
-            className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
+          <Link
+            href={submitProductHref}
+            aria-label="ثبت و معرفی محصول تازه در رواج"
+            data-tooltip="ثبت محصول در رواج"
+            className="ravaj-cta ravaj-cta-secondary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl border-2 border-[#F2B52A] bg-white px-6 text-lg font-black text-[#E2A51A] shadow-[0_18px_42px_rgba(242,181,42,.10)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
           >
-            در رواج می‌توانی محصولات تازه را کشف کنی، نیازهایی را که هنوز راه‌حل خوبی ندارند مطرح کنی و با سازنده‌ها از مرحله ایده تا ساخت و عرضه همراه شوی.{" "}
-            سازنده‌ای؟{" "}
-            محصولت را معرفی کن، از کاربران واقعی بازخورد بگیر و بفهم چه چیزی واقعاً ارزش ادامه‌دادن دارد.
-          </p>
-
-          <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
-            <Link
-              href={discoverHref}
-              aria-label="کشف محصولات تازه در رواج"
-              data-tooltip="کشف محصولات تازه در رواج"
-              className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
-            >
-              <span className="whitespace-nowrap">کشف محصولات</span>
-              <Search className="h-8 w-8 stroke-[2.6]" />
-            </Link>
-
-            <Link
-              href={submitProductHref}
-              aria-label="ثبت و معرفی محصول تازه در رواج"
-              data-tooltip="ثبت محصول در رواج"
-              className="ravaj-cta ravaj-cta-secondary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl border-2 border-[#F2B52A] bg-white px-6 text-lg font-black text-[#E2A51A] shadow-[0_18px_42px_rgba(242,181,42,.10)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
-            >
-              <span className="whitespace-nowrap">معرفی محصول</span>
-              <span className="launch-plus grid h-9 w-9 place-items-center rounded-full border-[3px] border-[#F2B52A] text-[#E7A91D] sm:h-10 sm:w-10">
-                <Plus className="h-6 w-6 stroke-[3]" />
-              </span>
-            </Link>
-          </div>
+            <span className="whitespace-nowrap">معرفی محصول</span>
+            <span className="launch-plus grid h-9 w-9 place-items-center rounded-full border-[3px] border-[#F2B52A] text-[#E7A91D] sm:h-10 sm:w-10">
+              <Plus className="h-6 w-6 stroke-[3]" />
+            </span>
+          </Link>
         </div>
-      </div>
+      </HomeHeroColumns>
     </section>
   );
 }

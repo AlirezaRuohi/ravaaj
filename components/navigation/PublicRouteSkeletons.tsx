@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HomeHeroColumns, homeHeroActions, homeHeroSpacing } from "@/components/Banner/HomeHeroColumns";
 
 export type PublicSkeletonKind = "list" | "needs-list" | "campaigns" | "blog-list" | "article" | "product-detail" | "need-detail" | "campaign-detail" | "services" | "categories" | "search" | "weekly" | "home";
 
@@ -75,6 +76,27 @@ export function PublicRouteSkeleton({ kind }: { kind: PublicSkeletonKind }) {
     case "weekly":
       return <div data-skeleton-layout="weekly-ranking" className="space-y-5"><SplitHero /><Panel className="space-y-4"><Block className="h-8 w-40" /><Chips count={3} /><div className="grid gap-4 md:grid-cols-3"><Repeat count={3}>{(i) => <Panel className="space-y-4"><Block className="h-10 w-10 rounded-full" /><Block className={i === 0 ? "h-44 w-full" : "h-36 w-full"} /><Block className="h-6 w-3/4" /><MetricStrip /></Panel>}</Repeat></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Repeat count={5}>{() => <Panel><Lines count={2} /></Panel>}</Repeat></div></Panel></div>;
     case "home":
-      return <div data-skeleton-layout="home-discovery" className="space-y-5"><SplitHero /><div className="grid gap-3 sm:grid-cols-3"><Repeat count={3}>{() => <Panel><Block className="mb-4 h-20 w-full" /><Lines count={2} /></Panel>}</Repeat></div><Block className="h-8 w-48" /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Repeat count={4}>{() => <ProductCard />}</Repeat></div></div>;
+      return (
+        <div data-skeleton-layout="home-discovery" className={homeHeroSpacing}>
+          <HomeHeroColumns visual={<Block className="absolute inset-0 rounded-3xl" />}>
+            <Block className="mb-3 h-11 w-72 max-w-full rounded-full bg-amber-100! sm:mb-4 sm:h-12 xl:mb-5" />
+            <div className="flex w-full max-w-[760px] flex-col items-center gap-3 xl:max-w-[640px] xl:items-start">
+              <Block className="h-7 w-full sm:h-10 lg:h-12" />
+              <Block className="h-7 w-4/5 sm:h-10 lg:h-12" />
+              <Block className="h-7 w-2/3 min-[420px]:hidden xl:block xl:h-12" />
+            </div>
+            <div className="mt-5 flex w-full max-w-[720px] flex-col items-center gap-3 sm:mt-6 xl:max-w-[600px] xl:items-start">
+              <Block className="h-4 w-full sm:h-5" />
+              <Block className="h-4 w-11/12 sm:h-5" />
+              <Block className="h-4 w-4/5 sm:h-5" />
+              <Block className="h-4 w-2/3 sm:hidden" />
+            </div>
+            <div className={homeHeroActions}>
+              <Block className="min-h-[58px] flex-1 rounded-2xl sm:min-h-[64px]" />
+              <Block className="min-h-[58px] flex-1 rounded-2xl sm:min-h-[64px]" />
+            </div>
+          </HomeHeroColumns>
+        </div>
+      );
   }
 }

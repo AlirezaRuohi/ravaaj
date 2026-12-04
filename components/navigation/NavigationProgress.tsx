@@ -19,7 +19,7 @@ function NavigationCommit({ onCommit }: { onCommit: () => void }) {
   const search = useSearchParams().toString();
   const previous = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const current = pathname + (search ? `?${search}` : "");
     if (previous.current !== null && previous.current !== current) queueMicrotask(onCommit);
     previous.current = current;
@@ -150,34 +150,48 @@ export function NavigationProgress() {
     };
   }, []);
 
-  const maskingPage = placeholderHref !== null;
+  const placeholder = placeholderHref ? navigationSkeleton(new URL(placeholderHref)) : null;
+  const maskingPage = placeholder !== null;
+  const loadingHome = placeholder?.kind === "home";
   useLayoutEffect(() => {
     const surface = placeholderSurface.current;
     if (!maskingPage || !surface) return;
 
-    const pageContent = Array.from(document.querySelectorAll<HTMLElement>(PAGE_CONTENT)).filter((element) => !element.inert);
-    for (const element of pageContent) element.inert = true;
+    // Keep the destination visible at commit, even before the overlay unmounts.
+    const selector = loadingHome ? `${PAGE_CONTENT}, .dashboard-shell` : PAGE_CONTENT;
+    const pageContent = Array.from(document.querySelectorAll<HTMLElement>(selector), (element) => ({
+      element,
+      wasInert: element.inert,
+    }));
+    for (const { element } of pageContent) {
+      element.setAttribute("data-navigation-masked", "");
+      element.inert = true;
+    }
 
-    const header = document.querySelector<HTMLElement>(PAGE_HEADER);
+    const header = loadingHome ? null : document.querySelector<HTMLElement>(PAGE_HEADER);
     const alignSkeleton = () => {
       const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
       surface.style.paddingBlockStart = `${Math.max(0, headerBottom)}px`;
     };
     alignSkeleton();
-    const resize = new ResizeObserver(alignSkeleton);
-    if (header) resize.observe(header);
-    window.addEventListener("resize", alignSkeleton);
-    window.addEventListener("scroll", alignSkeleton, { capture: true, passive: true });
+    const resize = header ? new ResizeObserver(alignSkeleton) : null;
+    if (header) {
+      resize?.observe(header);
+      window.addEventListener("resize", alignSkeleton);
+      window.addEventListener("scroll", alignSkeleton, { capture: true, passive: true });
+    }
     return () => {
-      resize.disconnect();
+      resize?.disconnect();
       window.removeEventListener("resize", alignSkeleton);
       window.removeEventListener("scroll", alignSkeleton, true);
-      for (const element of pageContent) element.inert = false;
+      for (const { element, wasInert } of pageContent) {
+        element.removeAttribute("data-navigation-masked");
+        element.inert = wasInert;
+      }
     };
-  }, [maskingPage]);
+  }, [maskingPage, loadingHome]);
 
   const notifyCommit = useCallback(() => commit.current(), []);
-  const placeholder = placeholderHref ? navigationSkeleton(new URL(placeholderHref)) : null;
   return (
     <>
       <Suspense fallback={null}><NavigationCommit onCommit={notifyCommit} /></Suspense>
@@ -188,6 +202,13 @@ export function NavigationProgress() {
       ) : null}
       {placeholder ? (
         <div ref={placeholderSurface} data-navigation-placeholder className={styles.surface}>
+          {loadingHome ? (
+            <div data-navigation-home-header aria-hidden="true" className={`${styles.homeHeader} absolute inset-x-0 top-0 flex h-[var(--site-header-height)] items-center justify-between border-b border-violet-100 bg-white px-4 sm:px-6 lg:px-8`}>
+              <div className="h-9 w-24 rounded-xl bg-violet-100" />
+              <div className="hidden h-8 w-1/3 rounded-xl bg-violet-50 lg:block" />
+              <div className="flex gap-2"><div className="h-9 w-9 rounded-xl bg-violet-100" /><div className="h-9 w-9 rounded-xl bg-violet-100" /></div>
+            </div>
+          ) : null}
           <RouteLoading {...placeholder} />
         </div>
       ) : null}
