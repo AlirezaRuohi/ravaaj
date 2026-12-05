@@ -2,7 +2,7 @@ import type { EntityKind, RavajTemplateDb } from "../_data/ravaj-template-db";
 
 export type AdminRouteConfig = {
   slug: string;
-  entity: EntityKind | "blogArticle" | "serviceRequests";
+  entity: EntityKind | "blogArticle" | "serviceRequests" | "monitoring";
   title: string;
   singular: string;
   description: string;
@@ -15,6 +15,7 @@ export type AdminRouteConfig = {
 export const adminRoutes: AdminRouteConfig[] = [
   { slug: "backups", entity: "auditLogs", title: "بکاپ و بازیابی", singular: "بکاپ", description: "مدیریت اختصاصی پشتیبان‌گیری رمزگذاری‌شده و کنترل بازیابی", group: "سیستم", badge: "مالک", critical: true },
   { slug: "deletion-archive", entity: "auditLogs", title: "بایگانی حذف‌شده‌ها", singular: "مورد حذف‌شده", description: "بایگانی دو مرحله‌ای با شمارنده دسته‌ها، بازیابی و حذف دائمی کنترل‌شده", group: "سیستم" },
+  { slug: "monitoring", entity: "monitoring", title: "مانیتورینگ و هشدار تقلب", singular: "هشدار", description: "ثبت‌نام، ورود، ارسال درخواست و الگوهای مشکوک رأی‌گیری", group: "عملیات" },
   { slug: "system-status", entity: "incidents", title: "وضعیت سرویس‌ها", singular: "سرویس", description: "مانیتورینگ زنده سرویس‌ها، خطاها، Alertها، Jobها و Cronهای عملیاتی", group: "عملیات", badge: "Live", critical: true },
   { slug: "admins", entity: "admins", title: "مدیریت ادمین‌ها", singular: "ادمین", description: "ساخت و مدیریت حساب‌های مستقل پنل، نقش، وضعیت و ورود دومرحله‌ای", group: "سیستم", badge: "فقط سوپرادمین" },
   { slug: "services", entity: "serviceRequests", title: "خدمات", singular: "درخواست خدمات", description: "درخواست‌های ثبت‌شده و زمان‌های مشاوره قابل انتخاب کاربران", group: "عملیات" },

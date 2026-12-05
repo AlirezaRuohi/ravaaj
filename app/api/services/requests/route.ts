@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { NextResponse } from "next/server";
 import { del, put } from "@vercel/blob";
 import crypto from "node:crypto";
@@ -205,5 +206,6 @@ export async function POST(request: Request) {
       preferredStartsAt: selectedStartsAt, attachmentPath: uploadedPath,
     }).catch((error) => console.error("Service notification failed", error));
   }
+  scheduleSecurityActivity(request, "service_requested", { target: id, status: 201 });
   return saved(id, 201);
 }

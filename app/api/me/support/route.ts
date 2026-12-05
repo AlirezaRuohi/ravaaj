@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { after, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
   const result = await dbCreateSupportTicket(userId, bodyResult.fields, bodyResult.attachment);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   after(kickNotificationDispatch);
+  scheduleSecurityActivity(request, "ticket_submitted", { userId, target: result.id, status: 200 });
   return NextResponse.json({ ok: true, id: result.id });
 }
 

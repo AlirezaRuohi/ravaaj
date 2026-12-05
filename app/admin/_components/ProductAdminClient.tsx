@@ -883,7 +883,7 @@ function JalaliDateTimeInput({ value, onChange }: { value: string; onChange: (va
 
 const PRODUCT_ADMIN_PAGE_SIZE = 12;
 
-export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled = false, canApproveDraft = false }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new"; analyticsEnabled?: boolean; canApproveDraft?: boolean }) {
+export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled = false, canApproveDraft = false, canSeeEngagement = false }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new"; analyticsEnabled?: boolean; canApproveDraft?: boolean; canSeeEngagement?: boolean }) {
   const router = useRouter();
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
@@ -1379,7 +1379,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onApproveDraft={canApproveDraft ? approveDraft : undefined} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
+          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} canSeeEngagement={canSeeEngagement} onApproveDraft={canApproveDraft ? approveDraft : undefined} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1824,7 +1824,7 @@ function DraftPublicationActions({ product, busy, onApprove, onPublish }: {
   );
 }
 
-function ProductDetail({ product, analyticsEnabled, onApproveDraft, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection, onRequestRejection }: { product: AdminProduct; analyticsEnabled: boolean; onApproveDraft?: (product: AdminProduct) => Promise<void>; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void; onRequestRejection: (product: AdminProduct) => void }) {
+function ProductDetail({ product, analyticsEnabled, canSeeEngagement, onApproveDraft, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection, onRequestRejection }: { product: AdminProduct; analyticsEnabled: boolean; canSeeEngagement: boolean; onApproveDraft?: (product: AdminProduct) => Promise<void>; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void; onRequestRejection: (product: AdminProduct) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
   const [audienceType, setAudienceType] = useState("all");
@@ -1877,6 +1877,11 @@ function ProductDetail({ product, analyticsEnabled, onApproveDraft, onDelete, on
                 <Link href={`/admin/products/${encodeURIComponent(product.id)}/edit`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100 transition-colors hover:bg-violet-800">
                   <PencilLine className="h-4 w-4" /> ویرایش محصول
                 </Link>
+                {canSeeEngagement ? (
+                  <Link href={`/admin/products/${encodeURIComponent(product.id)}/engagement`} className="admin-soft-link">
+                    <MessageCircle className="h-4 w-4" /> مدیریت تعاملات
+                  </Link>
+                ) : null}
                 {isLive ? <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100"><Globe2 className="h-4 w-4" /> مشاهده عمومی</Link> : <span className="admin-soft-link cursor-default bg-slate-100 text-slate-400 ring-slate-200"><Clock className="h-4 w-4" /> هنوز عمومی نیست</span>}
               </div>
             </div>

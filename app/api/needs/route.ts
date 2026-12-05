@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { parseNeedListQuery } from "@/lib/needs/list-query";
 import { getNeedListData } from "@/lib/data/need-list";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
         { userId: user.id, workspaceId: activeMembership.workspace.id },
         idempotency ? { idempotency } : undefined,
       );
+      scheduleSecurityActivity(request, "need_submitted", { userId: user.id, target: need.slug, status: 201 });
       return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
     } catch (error) {
       if (idempotency && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

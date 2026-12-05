@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isValidTextInput } from "@/lib/validation/input-validation";
@@ -133,6 +134,7 @@ export async function POST(req: Request) {
     message: message + attachmentNotice,
   }).catch((error) => console.error("Contact notification failed", error));
 
+  scheduleSecurityActivity(req, "contact_submitted", { userId: user?.id, target: id, status: 200 });
   return NextResponse.json({
     ok: true,
     trackingId: id,

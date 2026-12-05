@@ -321,7 +321,8 @@
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
 .admin-soft-link { border: 1px solid var(--admin-border); background: #fff; color: #475569; }
-.admin-soft-link:hover { border-color: #c4b5fd; background: #fbfaff; color: #6d28d9; }
+.admin-soft-link:hover,
+.admin-soft-link[aria-current="page"] { border-color: #c4b5fd; background: #fbfaff; color: #6d28d9; }
 .admin-danger-link { border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; }
 .admin-danger-link:hover { border-color: #fda4af; background: #ffe4e6; }
 

@@ -192,6 +192,7 @@ export async function setEntityInteractionState(
           select: { id: true },
         }));
         return {
+          productId: product.id,
           active: currentActive,
           type,
           counts: await readCounts(),
@@ -255,6 +256,10 @@ export async function setEntityInteractionState(
       });
     }
 
+    // Serialize product snapshots across distinct users before reading their settled counts.
+    if (product) {
+      await tx.$queryRaw`SELECT id FROM "products" WHERE id = ${product.id} FOR NO KEY UPDATE`;
+    }
     const counts = await readCounts();
 
     if (entityType === "need") {
@@ -279,6 +284,7 @@ export async function setEntityInteractionState(
     }));
 
     return {
+      productId: product?.id ?? null,
       active: finalActive,
       type,
       counts,
