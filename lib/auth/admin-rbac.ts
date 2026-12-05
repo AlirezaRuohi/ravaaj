@@ -26,7 +26,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   super_admin: ["*"],
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
-  admin: ["queues.view", "monitoring.view", "monitoring.review", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish"],
+  admin: ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish", "monitoring.view", "monitoring.review"],
   "ادمین عملیات": ["system_status.view", "monitoring.view", "monitoring.view_ip", "monitoring.review", "queues.view", "audit.view", "reports.view"],
   "ادمین محتوا": ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view", "articles.view", "articles.manage", "articles.publish"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
