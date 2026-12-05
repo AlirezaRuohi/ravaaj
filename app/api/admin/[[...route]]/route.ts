@@ -85,7 +85,7 @@ function getRoute(slug: string) {
 function getEntity(slug: string): EntityKind | null {
   const entity = getRoute(slug)?.entity;
   // Dedicated CMS and services endpoints are not handled by generic admin entity operations.
-  return entity === "blogArticle" || entity === "serviceRequests" ? null : entity ?? null;
+  return entity === "blogArticle" || entity === "serviceRequests" || entity === "monitoring" ? null : entity ?? null;
 }
 
 function normalizeLookupId(value: unknown): string {

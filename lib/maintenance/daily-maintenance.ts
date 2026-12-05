@@ -1,6 +1,7 @@
 import { dispatchServiceNotification, SERVICE_NOTIFICATION_JOB } from "@/lib/services/notification-outbox";
 import { Prisma, type BackgroundJob } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { pruneSecurityActivity } from "@/lib/observability/security-activity";
 import { cleanupOrphanMediaAssets } from "@/lib/admin/media-management";
 import { expireStaleApprovalRequests } from "@/lib/admin/approval-service";
 import { runDueProductSchedules } from "@/lib/admin/product-management";
@@ -211,12 +212,15 @@ async function executeDailyJob(input: {
       return runPlusNotificationMaintenance(now);
     case "maintenance.status-snapshot": {
       const status = await capturePublicSystemStatus();
-      const prunedSnapshots = await prunePublicStatusSnapshots(now);
+      const [prunedSnapshots, prunedSecurityActivity] = await Promise.all([
+        prunePublicStatusSnapshots(now), pruneSecurityActivity(now),
+      ]);
       return {
         status: status.status,
         checkedAt: status.checkedAt,
         responseTimeMs: status.responseTimeMs,
         prunedSnapshots,
+        prunedSecurityActivity,
       };
     }
     case "maintenance.incoming-media-sweep":

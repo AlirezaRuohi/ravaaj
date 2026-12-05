@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
 import { prisma } from "@/lib/db/prisma";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
@@ -166,6 +167,9 @@ async function createProduct(request: Request) {
       const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode }, {
         draftMutation: { workspaceId: activeWorkspace.id, allowLegacy: activeWorkspace.type === "personal", receipt },
       });
+      if (updated.ok && !isDraft) {
+        scheduleSecurityActivity(request, "product_submitted", { userId: user.id, target: draftSlug, status: 200 });
+      }
       if (updated.ok) return saved(draftSlug, 200);
       return NextResponse.json({ message: updated.error }, { status: updated.status });
     }
@@ -175,6 +179,7 @@ async function createProduct(request: Request) {
       { id: user.id, name: publisher.displayName, avatar: publisher.image, bio: publisher.bio, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName },
       { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review, receipt },
     );
+    if (!isDraft) scheduleSecurityActivity(request, "product_submitted", { userId: user.id, target: product.slug, status: 201 });
     return saved(product.slug, 201);
   } catch (error) {
     if (receipt && isUniqueSubmissionError(error)) {

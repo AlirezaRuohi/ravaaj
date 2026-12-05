@@ -1,5 +1,7 @@
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
+import { scheduleMonitoringTask } from "@/lib/observability/security-activity";
+import { checkProductVoteBurst } from "@/lib/observability/vote-burst";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
@@ -72,6 +74,10 @@ export async function POST(req: Request) {
       requestId,
       body.analyticsContext,
     );
+    const productId = result.productId;
+    if (productId && body.type === "vote" && desiredState && result.active && !result.duplicate) {
+      scheduleMonitoringTask("vote_burst", () => checkProductVoteBurst(productId));
+    }
     return NextResponse.json({
       ok: true,
       active: result.active,

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { countOpenVoteAlerts } from "@/lib/admin/monitoring";
+import { hasPermission } from "@/lib/auth/admin-rbac";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { listAdminNotificationInbox, markAdminNotificationsRead } from "@/lib/notifications/admin-inbox";
@@ -9,7 +11,11 @@ export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "برای دیدن اعلان‌ها وارد پنل مدیریت شو." }, { status: 401 });
   const limit = Number(new URL(request.url).searchParams.get("limit") || 20);
-  return NextResponse.json(await listAdminNotificationInbox(session.adminId, limit), {
+  const [inbox, fraudAlerts] = await Promise.all([
+    listAdminNotificationInbox(session.adminId, limit),
+    hasPermission(session, "monitoring.view") ? countOpenVoteAlerts().catch(() => 0) : 0,
+  ]);
+  return NextResponse.json({ ...inbox, fraudAlerts }, {
     headers: { "Cache-Control": "private, no-store" },
   });
 }

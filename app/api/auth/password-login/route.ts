@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { USER_PASSWORD_MAX_LENGTH } from "@/lib/auth/password-policy";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
       password,
     });
     if (!result.ok) {
+      scheduleSecurityActivity(request, "password_rejected", { status: 401 });
       return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 401 });
     }
 
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
       userAgent: request.headers.get("user-agent"),
       ip,
     });
+    scheduleSecurityActivity(request, "password_login", { userId: result.user.id, status: 200 });
     await grantEligibleSignupPlusGift(result.user.id).catch((error) => {
       console.error("Rawag Plus signup gift retry failed", {
         userId: result.user.id,
@@ -68,6 +71,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
+      scheduleSecurityActivity(request, "password_rejected", { status: 401 });
       console.warn("[auth:password-login] access denied", { accountStatus: error.status });
       return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 401 });
     }
