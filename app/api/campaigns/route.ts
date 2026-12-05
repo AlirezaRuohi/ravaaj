@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { prisma } from "@/lib/db/prisma";
 import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
       } catch (mediaOwnerError) {
         console.error("Campaign media ownership reassignment failed", mediaOwnerError);
       }
+      scheduleSecurityActivity(request, "campaign_submitted", { userId: user.id, target: campaign.slug, status: 201 });
       return saved(campaign.slug, 201);
     } catch (error) {
       if (receipt && isUniqueSubmissionError(error)) {
