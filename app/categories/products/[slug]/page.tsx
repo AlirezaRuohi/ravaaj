@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
+import { CategoryProductGrid } from "./CategoryProductGrid";
+import { dbListProductsBySlugs } from "@/lib/data/products";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { listPublishedBlogArticlesByCategoryKeys } from "@/lib/blog/article-store";
-import { getRelatedArticlesForProductCategoryHub } from "@/lib/seo/product-category-hubs";
+import { getRelatedArticlesForProductCategoryHub, hasEnoughCategoryContent } from "@/lib/seo/product-category-hubs";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
@@ -38,9 +40,13 @@ export default async function ProductCategoryHubPage({ params }: Props) {
   const qualified = await getQualifiedProductCategoryHub(slug);
   if (!qualified) notFound();
 
-  const publicArticles = await listPublishedBlogArticlesByCategoryKeys(qualified.hub.blogKeys, 3).catch(() => []);
-  const relatedArticles = getRelatedArticlesForProductCategoryHub(qualified.hub, publicArticles, 3);
-  const { hub, products } = qualified;
+  const { hub } = qualified;
+  const [products, publicArticles] = await Promise.all([
+    dbListProductsBySlugs(qualified.products.map((product) => product.slug)),
+    listPublishedBlogArticlesByCategoryKeys(hub.blogKeys, 3).catch(() => []),
+  ]);
+  if (!hasEnoughCategoryContent(products)) notFound();
+  const relatedArticles = getRelatedArticlesForProductCategoryHub(hub, publicArticles, 3);
   const url = `${SITE_URL}${hub.href}`;
   const structuredData = {
     "@context": "https://schema.org",
@@ -55,7 +61,7 @@ export default async function ProductCategoryHubPage({ params }: Props) {
           numberOfItems: products.length,
           itemListElement: products.map((product, index) => ({
             "@type": "ListItem", position: index + 1,
-            name: product.title,
+            name: product.name,
             url: `${SITE_URL}/products/${encodeURIComponent(product.slug)}`,
           })),
         },
@@ -101,43 +107,7 @@ export default async function ProductCategoryHubPage({ params }: Props) {
               </div>
               <p className="text-sm font-semibold text-slate-500">{products.length.toLocaleString("fa-IR")} محصول با معرفی عمومی</p>
             </div>
-            <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {products.map((product) => {
-                const description = product.description?.trim() || product.tagline?.trim() || "برای این محصول توضیحی ثبت نشده است.";
-                const titleDirection = textDirection(product.title);
-                const descriptionDirection = textDirection(description);
-                return (
-                  <Link
-                    key={product.slug}
-                    href={`/products/${encodeURIComponent(product.slug)}`}
-                    aria-label={`مشاهده معرفی ${product.title}`}
-                    dir="rtl"
-                    className="group flex min-h-[248px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-right transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_30px_rgba(76,29,149,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-bold text-violet-800">محصول معرفی‌شده</span>
-                      <span className="text-[11px] font-medium text-slate-400">رواج</span>
-                    </div>
-                    <h3
-                      dir={titleDirection}
-                      className={`mt-4 line-clamp-2 min-h-[3.5rem] text-lg font-black leading-7 text-slate-900 ${titleDirection === "rtl" ? "text-right" : "text-left"}`}
-                    >
-                      {product.title}
-                    </h3>
-                    <p
-                      dir={descriptionDirection}
-                      className={`mt-2 line-clamp-3 min-h-[5.25rem] text-sm leading-7 text-slate-600 ${descriptionDirection === "rtl" ? "text-right" : "text-left"}`}
-                    >
-                      {description}
-                    </p>
-                    <span className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-bold text-violet-700">
-                      <span>مشاهده معرفی محصول</span>
-                      <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-1">←</span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+            <CategoryProductGrid products={products} categorySlug={hub.slug} />
           </section>
 
           <section aria-labelledby="hub-guide-title" className="mt-12 border-y border-slate-200/80 py-9">

@@ -590,7 +590,26 @@ async function loadPublicProducts(options: ProductListOptions = {}): Promise<Pro
     select: publicProductListSelect,
   });
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+  return summarizePublicProductRows(rows);
+}
 
+/** Hydrate an already-qualified list without loading unrelated products or changing its order. */
+export async function dbListProductsBySlugs(slugs: readonly string[]): Promise<ProductSummary[]> {
+  const unique = [...new Set(slugs.filter((slug) => slug.trim()))];
+  if (!unique.length) return [];
+  const rows = await prisma.product.findMany({
+    where: { ...publicProductWhere({}), slug: { in: unique } },
+    select: publicProductListSelect,
+  });
+  const position = new Map(unique.map((slug, index) => [slug, index]));
+  rows.sort((a, b) => (position.get(a.slug) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.slug) ?? Number.MAX_SAFE_INTEGER));
+  return summarizePublicProductRows(rows);
+}
+
+async function summarizePublicProductRows(
+  rows: Prisma.ProductGetPayload<{ select: typeof publicProductListSelect }>[],
+): Promise<ProductSummary[]> {
+  if (!rows.length) return [];
   const publisherByProduct = new Map<string, PublicPublisherSummary>();
   try {
     const ownershipRows = await prisma.product.findMany({
