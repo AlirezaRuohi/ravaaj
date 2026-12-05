@@ -1,3 +1,4 @@
+import { scheduleSecurityActivity } from "@/lib/observability/security-activity";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { cookies } from "next/headers";
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
 
     const otpResult = await verifyOtp(identityResult.identifier, codeResult.code);
     if (!otpResult.ok) {
+      scheduleSecurityActivity(request, "otp_rejected", { status: otpResult.reason === "attempts_exhausted" ? 429 : 400 });
       if (otpResult.reason === "attempts_exhausted") {
         return rateLimitResponse(otpResult.retryAfter, otpResult.message, "OTP_VERIFICATION_LOCKED");
       }
@@ -73,6 +75,8 @@ export async function POST(request: Request) {
       userAgent: request.headers.get("user-agent"),
       ip: getClientIp(request),
     });
+
+    scheduleSecurityActivity(request, isNewUser ? "signup" : "otp_login", { userId: user.id, status: 200 });
 
     // A person who previously accepted an external team invitation is linked
     // to their newly verified Ravaj identity without changing public-profile privacy.
@@ -137,6 +141,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
+      scheduleSecurityActivity(request, "otp_rejected", { status: 401 });
       console.warn("[auth:verify-otp] access denied", { accountStatus: error.status });
       return NextResponse.json(
         { message: "امکان تکمیل ورود با این مشخصات وجود ندارد. دوباره درخواست کد بده." },

@@ -13,7 +13,7 @@ export type PermissionCheck = {
 
 type RoutePolicy = {
   title: string;
-  entity: keyof RavajTemplateDb | "serviceRequests";
+  entity: keyof RavajTemplateDb | "serviceRequests" | "monitoring";
   read: string[];
   create?: string[];
   update?: string[];
@@ -26,12 +26,12 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   super_admin: ["*"],
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
-  admin: ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish"],
-  "ادمین عملیات": ["system_status.view", "queues.view", "audit.view", "reports.view"],
+  admin: ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish", "monitoring.view", "monitoring.review"],
+  "ادمین عملیات": ["system_status.view", "monitoring.view", "monitoring.view_ip", "monitoring.review", "queues.view", "audit.view", "reports.view"],
   "ادمین محتوا": ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view", "articles.view", "articles.manage", "articles.publish"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
   "ادمین مالی": ["queues.view", "payments.*", "manual_payments.*", "manualPayments.*", "refunds.*", "settlements.*", "reconciliation.*", "ledger.*", "campaigns.view", "users.view", "organizations.view", "organizations.manage_payout", "reports.financial", "audit.view"],
-  "ادمین احراز و اعتماد": ["queues.view", "organizations.*", "evidence.*", "trust.*", "risk.*", "risks.*", "comments.view", "complaints.view", "users.view", "audit.view"],
+  "ادمین احراز و اعتماد": ["queues.view", "monitoring.view", "monitoring.review", "organizations.*", "evidence.*", "trust.*", "risk.*", "risks.*", "comments.view", "complaints.view", "users.view", "audit.view"],
   "ادمین پشتیبانی": ["queues.view", "tickets.*", "tickets.manage", "services.manage", "complaints.*", "comments.view", "comments.hide", "comments.redact", "comments.remove", "users.view", "organizations.view", "users.assisted_action", "communications.send_single", "messages.view_sensitive"],
   "ادمین رشد و لانچ": ["growth.*", "banners.*", "promotions.*", "communications.*", "today.*", "badges.view", "tags.*", "reports.view", "articles.view", "articles.manage"],
   "تحلیل‌گر": ["reports.view", "view.analytics.products", "view.audience.products", "products.view", "needs.view", "ideas.view", "campaigns.view", "users.view", "organizations.view"],
@@ -41,6 +41,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   "deletion-archive": { title: "بایگانی حذف‌شده‌ها", entity: "auditLogs", read: ["products.view", "media.view", "product_media.view", "users.view", "comments.view", "tickets.manage", "complaints.view", "complaints.manage", "needs.view", "ideas.view", "campaigns.view", "growth.manage", "tags.manage"], delete: ["products.delete", "media.delete", "users.delete", "comments.remove", "comments.redact", "tickets.manage", "complaints.decide", "needs.approve", "ideas.approve", "campaigns.manage_status", "growth.manage", "tags.manage"] },
   admins: { title: "مدیریت ادمین‌ها", entity: "admins", read: ["admins.manage"], create: ["admins.manage"], update: ["admins.manage"], delete: ["admins.manage"], sensitive: ["admins.manage"] },
+  monitoring: { title: "مانیتورینگ و هشدار تقلب", entity: "monitoring", read: ["monitoring.view"], update: ["monitoring.review"] },
   "system-status": { title: "وضعیت سرویس‌ها", entity: "incidents", read: ["system_status.view"] },
   queues: { title: "صف‌های کاری", entity: "reviewQueues", read: ["queues.view"], update: ["queues.assign", "queues.lock"] },
   // Article permissions are separate from product editing. Entity is a legacy generic-admin typing key.

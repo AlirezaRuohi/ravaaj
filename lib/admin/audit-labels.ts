@@ -30,10 +30,13 @@ const TARGET_LABELS: Record<string, string> = {
   riskFlags: "پرچم ریسک",
   sensitiveViewLogs: "مشاهده حساس",
   communicationCampaigns: "کمپین ارتباطی",
+  productVoteBurst: "هشدار رأی‌گیری محصول",
   weeklyDiscoverySettings: "تنظیمات کشف هفتگی",
 };
 
 const ACTION_LABELS: Record<string, string> = {
+  product_engagement_removed: "حذف تعامل محصول",
+  product_vote_alert_reviewed: "بررسی هشدار رأی‌گیری",
   product_update: "ویرایش محصول",
   product_create_as_user: "ثبت محصول به نام کاربر",
   product_soft_delete: "حذف نمایشی محصول",

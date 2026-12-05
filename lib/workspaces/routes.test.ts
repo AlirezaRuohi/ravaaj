@@ -27,6 +27,7 @@ type Handler = (request: Request, context: { params: Promise<{ id: string }> }) 
 function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown> = async () => undefined, extra: Record<string, unknown> = {}) {
   const bindings: Record<string, unknown> = {
     "@/lib/cache/public-discovery": { withPublicDiscoveryMutation },
+    "@/lib/observability/security-activity": { scheduleSecurityActivity() {} },
     "@/lib/workspaces/errors": { withWorkspaceErrors },
     "@/lib/http/api-errors": { withApiErrors },
     "@/lib/products/mutation-errors": { productMutationFailure },
