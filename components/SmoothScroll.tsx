@@ -104,7 +104,8 @@ export default function SmoothScroll() {
     if (isLandingPage) {
       const lenis = new Lenis({
         autoRaf: true,
-        duration: 0.18,
+        // Ease toward the target across frames to keep the first wheel step gradual.
+        lerp: 0.095,
         syncTouch: false,
         stopInertiaOnNavigate: true,
         allowNestedScroll: true,
