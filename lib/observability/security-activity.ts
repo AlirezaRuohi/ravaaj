@@ -23,6 +23,15 @@ export const activityLabels = {
 
 type ActivityKind = keyof typeof activityLabels;
 
+export function scheduleMonitoringTask(event: string, task: () => Promise<void>) {
+  try {
+    after(task);
+  } catch {
+    // A missing request scheduler must never turn a committed action into a failed response.
+    logServerWarning("[security:monitoring] scheduler unavailable", { event });
+  }
+}
+
 export function scheduleSecurityActivity(
   request: Request,
   kind: ActivityKind,
@@ -31,7 +40,9 @@ export function scheduleSecurityActivity(
   const { requestId, ipAddress } = securityRequestContext(request, Boolean(process.env.RAILWAY_ENVIRONMENT_ID));
   const { userId, target, status } = options;
   const occurredAt = new Date();
-  after(async () => {
+  const { method } = request;
+  const path = new URL(request.url).pathname;
+  scheduleMonitoringTask(kind, async () => {
     try {
       await prisma.adminRecord.create({
         data: {
@@ -40,8 +51,8 @@ export function scheduleSecurityActivity(
           status: kind,
           createdAt: occurredAt,
           data: {
-            method: request.method,
-            path: new URL(request.url).pathname,
+            method,
+            path,
             userId: userId ?? null,
             target: target ?? null,
             status,
