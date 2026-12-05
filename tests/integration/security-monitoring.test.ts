@@ -61,6 +61,35 @@ test("logs remain traceable without returning IP to a monitoring-only admin", { 
   assert.equal(masked.ipAddress, null);
   assert.equal((await readSecurityActivity(1, false, ipAddress)).length, 0);
   assert.equal((await readSecurityActivity(1, true, suffix))[0].ipAddress, ipAddress);
+  assert.equal((await readSecurityActivity(1, true, suffix, { days: 7, kind: "signup" })).length, 1);
+  assert.equal((await readSecurityActivity(1, true, suffix, { days: 7, kind: "otp_login" })).length, 0);
+
+  const older = new Date(Date.now() - 2 * 86_400_000);
+  await prisma.adminRecord.update({
+    where: { entity_recordId: { entity: "securityActivity", recordId: suffix } },
+    data: { createdAt: older, updatedAt: older },
+  });
+  assert.equal((await readSecurityActivity(1, true, suffix, { days: 1 })).length, 0);
+  assert.equal((await readSecurityActivity(1, true, suffix, { days: 7 })).length, 1);
+});
+
+test("product history can be searched without a user ID and honors its range and type", { skip: !runDb }, async () => {
+  const { readProductEvents } = await import("@/lib/admin/monitoring");
+  const productId = productIds[1];
+  const userId = userIds[0];
+  const requestId = randomUUID();
+  await prisma.productInteractionEvent.create({ data: {
+    eventId: randomUUID(), requestId, productId, userId,
+    occurredAt: new Date(Date.now() - 2 * 86_400_000), interactionType: "reaction", transition: "created",
+  } });
+  const rows = await readProductEvents(1, { days: 7, query: productId, kind: "reaction" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].userId, userId);
+  assert.equal(rows[0].product.id, productId);
+  assert.equal((await readProductEvents(1, { days: 7, query: requestId })).length, 1);
+  assert.equal((await readProductEvents(1, { days: 1, query: requestId })).length, 0);
+  assert.equal((await readProductEvents(1, { days: 7, query: requestId, kind: "vote" })).length, 0);
+  assert.equal((await readProductEvents(1, { days: 7, userId: userIds[1], query: requestId })).length, 0);
 });
 
 test("a vote burst needs three fresh distinct users and keeps its evidence when reviewed or a vote is removed", { skip: !runDb }, async () => {

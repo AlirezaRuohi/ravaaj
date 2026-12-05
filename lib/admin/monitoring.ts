@@ -9,18 +9,29 @@ import {
 
 export const MONITORING_PAGE_SIZE = 30;
 
-export async function readSecurityActivity(page: number, canSeeIp: boolean, query?: string) {
-  const cutoff = query ? secureActivityCutoff() : new Date(Date.now() - 24 * 60 * 60_000);
+export type MonitoringDays = 1 | 7 | 30;
+
+function monitoringCutoff(days: MonitoringDays) {
+  return days === 30 ? secureActivityCutoff() : new Date(Date.now() - days * 24 * 60 * 60_000);
+}
+
+export async function readSecurityActivity(
+  page: number,
+  canSeeIp: boolean,
+  query?: string,
+  filters: { days?: MonitoringDays; kind?: string } = {},
+) {
+  const cutoff = monitoringCutoff(filters.days ?? (query ? 30 : 7));
   return prisma.$queryRaw<Array<{
     requestId: string;
     createdAt: Date;
-    kind: string;
+    kind: string | null;
     userId: string | null;
     target: string | null;
     ipAddress: string | null;
-    method: string;
-    path: string;
-    status: string;
+    method: string | null;
+    path: string | null;
+    status: string | null;
   }>>`
     SELECT "recordId" AS "requestId", "createdAt", status AS kind,
       data->>'userId' AS "userId", data->>'target' AS target, data->>'status' AS status,
@@ -28,6 +39,7 @@ export async function readSecurityActivity(page: number, canSeeIp: boolean, quer
       CASE WHEN ${canSeeIp} THEN data->>'ipAddress' END AS "ipAddress"
     FROM "admin_records"
     WHERE entity = ${SECURITY_ACTIVITY_ENTITY} AND "updatedAt" >= ${cutoff}
+    ${filters.kind ? Prisma.sql`AND status = ${filters.kind}` : Prisma.empty}
     ${query ? Prisma.sql`AND ("recordId" = ${query} OR data->>'userId' = ${query} OR data->>'target' = ${query}
       ${canSeeIp ? Prisma.sql`OR data->>'ipAddress' = ${query}` : Prisma.empty})` : Prisma.empty}
     ORDER BY "updatedAt" DESC, "recordId" DESC
@@ -35,15 +47,28 @@ export async function readSecurityActivity(page: number, canSeeIp: boolean, quer
   `;
 }
 
-export async function readUserProductEvents(userId: string, page: number) {
+export async function readProductEvents(
+  page: number,
+  filters: { days: MonitoringDays; kind?: string; userId?: string; query?: string },
+) {
+  const { days, kind, userId, query } = filters;
   return prisma.productInteractionEvent.findMany({
-    where: { userId, occurredAt: { gte: secureActivityCutoff() }, transition: { not: "unchanged" } },
+    where: {
+      userId,
+      occurredAt: { gte: monitoringCutoff(days) },
+      transition: { not: "unchanged" },
+      interactionType: kind,
+      OR: query ? [
+        { userId: query }, { requestId: query }, { productId: query }, { product: { slug: query } },
+      ] : undefined,
+    },
     orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * MONITORING_PAGE_SIZE,
     take: MONITORING_PAGE_SIZE + 1,
     select: {
       eventId: true,
       requestId: true,
+      userId: true,
       product: { select: { id: true, title: true } },
       interactionType: true,
       transition: true,
@@ -68,7 +93,9 @@ export async function readVoteAlerts(status: "open" | "reviewed", page: number) 
     if (!data || typeof data !== "object" || Array.isArray(data)) return [];
     const { productId, userCount, firstVoteAt, lastVoteAt, sampleUserIds } = data;
     if (typeof productId !== "string" || typeof userCount !== "number" ||
-        typeof firstVoteAt !== "string" || typeof lastVoteAt !== "string" || !Array.isArray(sampleUserIds)) return [];
+        typeof firstVoteAt !== "string" || !Number.isFinite(Date.parse(firstVoteAt)) ||
+        typeof lastVoteAt !== "string" || !Number.isFinite(Date.parse(lastVoteAt)) ||
+        !Array.isArray(sampleUserIds)) return [];
     return [{
       ...row, productId, userCount, firstVoteAt, lastVoteAt,
       sampleUserIds: sampleUserIds.filter((value): value is string => typeof value === "string"),
