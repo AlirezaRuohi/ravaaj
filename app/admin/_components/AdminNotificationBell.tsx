@@ -81,7 +81,7 @@ export function AdminNotificationBell() {
           <div className="max-h-[min(28rem,70dvh)] overflow-y-auto p-2">
             {loading ? <div className="grid place-items-center py-10 text-violet-600"><LoaderCircle className="h-5 w-5 animate-spin" /></div> : null}
             {fraudAlerts ? (
-              <Link href="/admin/monitoring" onClick={() => setOpen(false)}
+              <Link href="/admin/monitoring?tab=alerts" onClick={() => setOpen(false)}
                 className="mb-1 block rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900">
                 {fraudAlerts.toLocaleString("fa-IR")} هشدار رأی‌گیری در انتظار بررسی
               </Link>
