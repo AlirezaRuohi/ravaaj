@@ -939,11 +939,11 @@
           "200": {
             "description": "پاسخ موفق"
           },
-          "403": {
-            "description": "دسترسی ناکافی"
-          },
           "400": {
             "description": "اطلاعات نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
           },
           "409": {
             "description": "درخواست پیدا نشد یا انتقال وضعیت مجاز نیست"
@@ -1029,11 +1029,11 @@
           "201": {
             "description": "پاسخ موفق"
           },
-          "403": {
-            "description": "دسترسی ناکافی"
-          },
           "400": {
             "description": "زمان یا مدت نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
           },
           "409": {
             "description": "تداخل بازه‌ها یا خطای ثبت"
@@ -1079,11 +1079,11 @@
           "200": {
             "description": "پاسخ موفق"
           },
-          "403": {
-            "description": "دسترسی ناکافی"
-          },
           "400": {
             "description": "اطلاعات نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
           },
           "409": {
             "description": "بازه رزرو شده یا پیدا نشد"
@@ -1150,14 +1150,158 @@
               }
             }
           },
-          "403": {
-            "description": "دسترسی ناکافی"
-          },
           "400": {
             "description": "شناسه نامعتبر"
           },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
           "404": {
             "description": "پیوست پیدا نشد"
+          }
+        }
+      }
+    },
+    "/api/admin/monitoring/alerts/{id}": {
+      "patch": {
+        "tags": [
+          "مانیتورینگ"
+        ],
+        "summary": "ثبت نتیجه بررسی هشدار رأی‌گیری",
+        "description": "مجوز مشاهده و بررسی مانیتورینگ الزامی است. درخواست باید از مبدأ پنل مدیریت ارسال شود.",
+        "operationId": "adminReviewProductVoteAlert",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ثبت موفق همراه با گزارش ممیزی"
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نیازمند ورود به پنل"
+          },
+          "403": {
+            "description": "مجوز ناکافی یا مبدأ نامعتبر"
+          },
+          "404": {
+            "description": "هشدار یا تعامل فعال در دامنهٔ درخواست پیدا نشد"
+          }
+        }
+      }
+    },
+    "/api/admin/products/{id}/engagement": {
+      "delete": {
+        "tags": [
+          "محصولات"
+        ],
+        "summary": "حذف یک تعامل محصول",
+        "description": "مجوز مشاهده محصول، مشاهده مخاطبان و مدیریت تعاملات الزامی است. درخواست باید از مبدأ پنل مدیریت ارسال شود.",
+        "operationId": "adminRemoveProductEngagement",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "interactionId",
+                  "reason"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "vote",
+                      "support",
+                      "save",
+                      "follow",
+                      "reaction",
+                      "discussion_like",
+                      "discussion",
+                      "discussion_reply"
+                    ]
+                  },
+                  "interactionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ثبت موفق همراه با گزارش ممیزی"
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نیازمند ورود به پنل"
+          },
+          "403": {
+            "description": "مجوز ناکافی یا مبدأ نامعتبر"
+          },
+          "404": {
+            "description": "هشدار یا تعامل فعال در دامنهٔ درخواست پیدا نشد"
           }
         }
       }

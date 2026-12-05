@@ -167,10 +167,10 @@ async function createProduct(request: Request) {
       const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode }, {
         draftMutation: { workspaceId: activeWorkspace.id, allowLegacy: activeWorkspace.type === "personal", receipt },
       });
-      if (updated.ok) {
-        if (!isDraft) scheduleSecurityActivity(request, "product_submitted", { userId: user.id, target: draftSlug, status: 200 });
-        return saved(draftSlug, 200);
+      if (updated.ok && !isDraft) {
+        scheduleSecurityActivity(request, "product_submitted", { userId: user.id, target: draftSlug, status: 200 });
       }
+      if (updated.ok) return saved(draftSlug, 200);
       return NextResponse.json({ message: updated.error }, { status: updated.status });
     }
 
