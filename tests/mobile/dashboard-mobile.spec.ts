@@ -96,28 +96,32 @@ test("dashboard phase 7 survives a 200 percent zoom equivalent without horizonta
   expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
 });
 
-test("the landing page leaves wheel and keyboard scrolling to the browser", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  await expect(page.locator("#ravaj-hero-title")).toBeVisible();
-  await page.waitForFunction(() => Reflect.has(window, "__ravajSmoothScrollTo"));
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`landing scroll respects the ${reducedMotion} preference and keeps keyboard navigation`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/");
+    await expect(page.locator("#ravaj-hero-title")).toBeVisible();
+    const root = page.locator("html");
+    await expect(root).toHaveClass(/\blenis\b/);
+    await expect(root).not.toHaveClass(/ravaj-smooth-scroll-active/);
 
-  await page.evaluate(() => {
-    window.addEventListener("wheel", (event) => {
-      queueMicrotask(() => {
-        document.documentElement.dataset.testWheelPrevented = String(event.defaultPrevented);
-      });
-    }, { once: true, passive: true });
+    await page.evaluate(() => {
+      window.addEventListener("wheel", (event) => {
+        queueMicrotask(() => {
+          document.documentElement.dataset.testWheelPrevented = String(event.defaultPrevented);
+        });
+      }, { once: true, passive: true });
+    });
+    await page.mouse.move(24, 240);
+    await page.mouse.wheel(0, 180);
+    await expect(root).toHaveAttribute("data-test-wheel-prevented", String(reducedMotion === "no-preference"));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    await page.keyboard.press("Home");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
-  await page.mouse.move(24, 240);
-  await page.mouse.wheel(0, 180);
-  await expect(page.locator("html")).toHaveAttribute("data-test-wheel-prevented", "false");
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-
-  await page.keyboard.press("Home");
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-});
+}
 
 for (const width of [390, 1440]) {
   test(`returning from the dashboard uses the home header and hero spacing at ${width}px`, async ({ page }) => {
