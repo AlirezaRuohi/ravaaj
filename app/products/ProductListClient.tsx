@@ -1724,18 +1724,16 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
 export const ProductCard = memo(function ProductCard({
   product,
   placement,
-  placementId = "products-grid",
   onRankingSignalChange,
 }: {
   product: Product;
-  placement: "products" | "search" | "maker" | "category";
-  placementId?: string;
+  placement: "products" | "search" | "maker";
   onRankingSignalChange?: () => void | Promise<void>;
 }) {
   const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
     productSlug: product.slug,
     placement,
-    placementId,
+    placementId: "products-grid",
   });
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
@@ -1756,7 +1754,7 @@ export const ProductCard = memo(function ProductCard({
         onClick={trackClick}
         onAuxClick={trackClick}
         data-product-placement={placement}
-        data-product-placement-id={placementId}
+        data-product-placement-id="products-grid"
         aria-label={product.name}
         className="relative block h-36 overflow-hidden rounded-[1.15rem] sm:h-44 sm:rounded-[1.35rem]"
         style={{ background: product.imageFallback }}
@@ -1821,7 +1819,7 @@ export const ProductCard = memo(function ProductCard({
                 onClick={trackClick}
                 onAuxClick={trackClick}
                 data-product-placement={placement}
-                data-product-placement-id={placementId}
+                data-product-placement-id="products-grid"
                 className="block truncate rounded-lg transition-colors duration-200 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
               >
                 {product.name}
@@ -1892,7 +1890,7 @@ export const ProductCard = memo(function ProductCard({
             onClick={trackClick}
             onAuxClick={trackClick}
             data-product-placement={placement}
-            data-product-placement-id={placementId}
+            data-product-placement-id="products-grid"
             className="ravaj-view-product-link ravaj-action-button flex h-11 min-w-0 items-center justify-center rounded-2xl border border-violet-300 bg-white px-3 text-xs font-black leading-none text-violet-700 transition-transform duration-200 active:scale-[0.98] sm:h-11 sm:px-3 sm:text-sm"
           >
             <span className="ravaj-action-label inline-block whitespace-nowrap sm:hidden">مشاهده</span>

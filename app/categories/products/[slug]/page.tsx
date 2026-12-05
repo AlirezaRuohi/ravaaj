@@ -107,7 +107,7 @@ export default async function ProductCategoryHubPage({ params }: Props) {
               </div>
               <p className="text-sm font-semibold text-slate-500">{products.length.toLocaleString("fa-IR")} محصول با معرفی عمومی</p>
             </div>
-            <CategoryProductGrid products={products} categorySlug={hub.slug} />
+            <CategoryProductGrid products={products} />
           </section>
 
           <section aria-labelledby="hub-guide-title" className="mt-12 border-y border-slate-200/80 py-9">
