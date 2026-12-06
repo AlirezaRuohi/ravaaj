@@ -7,6 +7,7 @@ import PwaRegistrar from "@/components/PwaRegistrar";
 import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import DeferredEnhancements from "@/components/layout/DeferredEnhancements";
 import ScrollManager from "@/components/ScrollManager";
+import ProductSubmissionEntryTracker from "@/components/analytics/ProductSubmissionEntryTracker";
 import SmoothScroll from "@/components/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -97,6 +98,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PwaRegistrar />
         <Suspense fallback={null}><ReferralCapture /></Suspense>
         <ProductAnalyticsRuntime />
+        <ProductSubmissionEntryTracker />
         <SmoothScroll />
         <ScrollManager />
         <DeferredEnhancements />

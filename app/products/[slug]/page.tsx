@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-import { RouteLoading } from "@/components/navigation/RouteLoading";
 import RavajProductDetailPage from "@/components/products/RavajProductDetailPage";
 import { dbGetProductBySlug, dbGetPublicProductMetadata } from "@/lib/data/products";
 import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
@@ -113,11 +111,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  return (
-    <Suspense fallback={<RouteLoading kind="product-detail" label="در حال بارگذاری جزئیات محصول…" routeBoundary />}>
-      <ProductPageContent slug={slug} userId={userId} product={product} />
-    </Suspense>
-  );
+  return ProductPageContent({ slug, userId, product });
 }
 
 async function ProductPageContent({ slug, userId, product }: {

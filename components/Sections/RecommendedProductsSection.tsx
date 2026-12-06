@@ -765,9 +765,10 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
   };
 }
 
-export default function RecommendedProductsSection() {
+export default function RecommendedProductsSection({ initialProducts }: { initialProducts: ApiProduct[] | null }) {
   const [activeTab, setActiveTab] = useState<LandingTabKey>("all");
-  const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
+  const [realProducts, setRealProducts] = useState<ApiProduct[] | null>(initialProducts);
+  const [initialError, setInitialError] = useState(initialProducts === null);
   const [tabResult, setTabResult] = useState<{ key: string; products: ApiProduct[]; error: boolean } | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const activeRequestKey = `${activeTab}:${retryKey}`;
@@ -775,17 +776,18 @@ export default function RecommendedProductsSection() {
   const tabError = activeTab !== "all" && tabResult?.key === activeRequestKey && tabResult.error;
   const selectedProducts = tabResult?.key === activeRequestKey ? tabResult.products : [];
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/products?pageSize=24&sort=newest&includeTotal=false", { cache: "no-store" })
-      .then((response) => {
-        if (!response.ok) throw new Error("products unavailable");
-        return response.json();
-      })
-      .then((data) => { if (active && Array.isArray(data.products)) setRealProducts(data.products as ApiProduct[]); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
+  async function retryInitialProducts() {
+    setInitialError(false);
+    try {
+      const response = await fetch("/api/products?pageSize=24&sort=newest&includeTotal=false", { cache: "no-store" });
+      if (!response.ok) throw new Error("products unavailable");
+      const data = await response.json();
+      if (!Array.isArray(data.products)) throw new Error("invalid product list");
+      setRealProducts(data.products);
+    } catch {
+      setInitialError(true);
+    }
+  }
 
   useEffect(() => {
     if (activeTab === "all") return;
@@ -811,7 +813,7 @@ export default function RecommendedProductsSection() {
   }, [activeTab, retryKey]);
 
   const rankedProducts = useMemo(
-    () => [...realProducts].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
+    () => [...(realProducts ?? [])].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
     [realProducts],
   );
 
@@ -825,7 +827,20 @@ export default function RecommendedProductsSection() {
     [selectedProducts],
   );
 
-  if (!displayProducts.length) return null;
+  if (!displayProducts.length) {
+    return (
+      <section id="recommended-products" aria-labelledby={SECTION_TITLE_ID} className="mx-auto flex min-h-56 max-w-5xl flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+        <h2 id={SECTION_TITLE_ID} className="text-xl font-black text-slate-950">محصولات پیشنهادی</h2>
+        <p role="status" className="text-sm text-slate-600">
+          {initialError ? "دریافت محصولات انجام نشد." : realProducts === null ? "در حال دریافت محصولات…" : "فعلاً محصول پیشنهادی برای نمایش وجود ندارد."}
+        </p>
+        {initialError && (
+          <button type="button" onClick={retryInitialProducts} className="rounded-full bg-violet-700 px-5 py-2 text-sm font-bold text-white">تلاش دوباره</button>
+        )}
+        <Link href="/products" className="text-sm font-bold text-violet-700">مشاهده همه محصولات</Link>
+      </section>
+    );
+  }
 
   return (
     <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-transparent px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">

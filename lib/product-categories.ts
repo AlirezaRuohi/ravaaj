@@ -43,6 +43,7 @@ export type ProductCategorySlug = ProductApplicationCategoryKey;
 const AMBIGUOUS_LEGACY_QUERY_TITLES: Record<string, string> = {
   ai: "هوش مصنوعی",
   web: "وب‌سایت و SaaS",
+  "tools-saas": "ابزار و SaaS",
 };
 
 export function getProductCategoryFromSlug(value?: string | null) {
@@ -63,4 +64,16 @@ export function resolveProductCategoryQuery(value?: string | null) {
     ?? AMBIGUOUS_LEGACY_QUERY_TITLES[normalized.toLowerCase()]
     ?? resolveProductApplicationCategory(normalized)
     ?? normalized;
+}
+
+
+const discoveryKindsByCategory: Record<string, readonly string[]> = {
+  "هوش مصنوعی": ["ai", "agent"],
+  "ابزار و SaaS": ["saas", "tool", "digital", "ai", "plugin", "api", "automation", "agent", "bot"],
+};
+
+export function getProductCategoryDiscoveryKinds(category: string | undefined) {
+  return category && Object.hasOwn(discoveryKindsByCategory, category)
+    ? discoveryKindsByCategory[category]
+    : undefined;
 }

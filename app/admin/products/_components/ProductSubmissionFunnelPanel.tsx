@@ -21,6 +21,19 @@ export default async function ProductSubmissionFunnelPanel() {
       </summary>
       <div className="border-t border-slate-100 p-4 text-slate-700 dark:border-slate-700 dark:text-slate-100">
         <p className="text-xs text-slate-600 dark:text-slate-300">شروع ثبت محصول و ادامهٔ پیش‌نویس در ۳۰ روز اخیر</p>
+        {report && report.entry.clicked > 0 && (
+          <dl className="mt-4 grid gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-3 dark:bg-slate-800">
+            {[
+              ["کلیک روی معرفی محصول", report.entry.clicked],
+              ["ورود به فرم پس از کلیک", report.entry.reached],
+              ["ارسال موفق پس از کلیک", report.entry.submitted],
+            ].map(([label, count]) => (
+              <div key={label} className="flex items-center justify-between gap-2">
+                <dt>{label}</dt><dd className="font-bold">{countFormatter.format(Number(count))}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {!report ? (
           <p role="status" className="mt-3 text-sm">دریافت گزارش فعلاً ممکن نیست. صفحه را دوباره بارگذاری کنید.</p>
         ) : (
@@ -64,7 +77,7 @@ export default async function ProductSubmissionFunnelPanel() {
               )}
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">فقط پیش‌نویس‌هایی که دست‌کم ۷ روز از نخستین ذخیره‌شان گذشته، شمرده می‌شوند.</p>
             </div>
-            <p className="text-xs text-slate-600 lg:col-span-3 dark:text-slate-300">هر مرحله یا مانع یک بار در هر نشست فرم شمرده می‌شود.</p>
+            <p className="text-xs text-slate-600 lg:col-span-3 dark:text-slate-300">هر مرحله یا مانع یک بار در هر نشست فرم شمرده می‌شود. اتصال کلیک به فرم در همان تب و تا یک ساعت ثبت می‌شود.</p>
           </div>
         )}
       </div>

@@ -14,6 +14,7 @@ import RecommendedProductsSection from "@/components/Sections/RecommendedProduct
 import SponsoredProductsSection from "@/components/promotions/SponsoredProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
+import { dbListProducts } from "@/lib/data/products";
 import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
@@ -185,10 +186,14 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
 }
 
 export default async function Home() {
-  const [cms, initialNeeds, initialHamrahi] = await Promise.all([
+  const [cms, initialNeeds, initialHamrahi, initialProducts] = await Promise.all([
     getHomeLandingConfig(),
     getInitialHomeNeeds(),
     getInitialHomeHamrahi(),
+    dbListProducts({ page: 1, pageSize: 24, sort: "newest" }).catch((error) => {
+      console.error("[home:products] initial server render failed", error);
+      return null;
+    }),
   ]);
   return (
     <>
@@ -205,7 +210,7 @@ export default async function Home() {
         <HomeAmbientBand tone="violet">
           <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
           <SponsoredProductsSection />
-          <RecommendedProductsSection />
+          <RecommendedProductsSection initialProducts={initialProducts} />
         </HomeAmbientBand>
 
         <HomeAmbientBand tone="lilac">

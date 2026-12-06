@@ -123,7 +123,7 @@ function jobBudget(type: string) {
   return JOBS.find((job) => job.type === type)?.budgetMs ?? 3_000;
 }
 
-async function acquireLease() {
+async function acquireLease(scheduledFor?: Date) {
   const existing = await ensureDailyMaintenanceCheckpoint();
   const leaseId = crypto.randomUUID();
   const startedAt = new Date();
@@ -132,6 +132,7 @@ async function acquireLease() {
     where: {
       id: existing.id,
       OR: [{ status: { not: "running" } }, { updatedAt: { lt: staleBefore } }],
+      ...(scheduledFor && { NOT: { status: "healthy", completedAt: { gte: scheduledFor } } }),
     },
     data: {
       status: "running",
@@ -323,8 +324,8 @@ async function executeDailyJob(input: {
   }
 }
 
-export async function runDailyMaintenance() {
-  const lease = await acquireLease();
+export async function runDailyMaintenance(scheduledFor?: Date) {
+  const lease = await acquireLease(scheduledFor);
   if (!lease) {
     return {
       ok: true,

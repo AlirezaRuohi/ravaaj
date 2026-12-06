@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { list } from "@vercel/blob";
 import { unstable_cache } from "next/cache";
 import { publicReadCache } from "@/lib/cache/public-discovery";
+import { readDailyMaintenanceSchedule } from "@/lib/maintenance/schedule";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
@@ -208,7 +209,7 @@ export async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
 
   // Dependent probes are skipped when their core dependency is down. This avoids
   // turning a single outage into a burst of avoidable downstream requests.
-  const [smsProvider, paymentRegistry, backgroundJobs] = await Promise.all([
+  const [smsProvider, paymentRegistry, backgroundJobs, dailyMaintenance] = await Promise.all([
     redisOk
       ? probe(async () => {
           if (!smsConfig.apiKey || !smsConfig.templateId || !smsConfig.lineNumber || !smsConfig.codeParameter) {
@@ -249,12 +250,15 @@ export async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
           3_000,
         )
       : Promise.resolve<ProbeResult<number>>({ ok: false, latencyMs: null }),
+    dbOk ? probe(() => readDailyMaintenanceSchedule(), 3_000) : null,
   ]);
 
   const smsOk = smsProvider.ok;
   const storageOk = storage.ok;
   const paymentCount = paymentRegistry.ok ? Number(paymentRegistry.value ?? 0) : 0;
   const backgroundIssueCount = backgroundJobs.ok ? Number(backgroundJobs.value ?? 0) : 1;
+  const scheduleUnknown = dailyMaintenance?.ok !== true;
+  const scheduleMissed = dailyMaintenance?.value?.missed === true;
   const emailIsDisabled = emailProvider.ok && emailProvider.value === "disabled";
 
   const services: LiveStatusService[] = [
@@ -322,13 +326,17 @@ export async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
       id: "jobs",
       name: "پردازش‌های پس‌زمینه",
       description: "صف‌ها، پردازش‌های زمان‌بندی‌شده و کارهای غیرهمزمان",
-      status: backgroundJobs.ok && backgroundIssueCount === 0 ? "operational" : backgroundJobs.ok ? "degraded" : "outage",
+      status: !backgroundJobs.ok ? "outage" : backgroundIssueCount || scheduleMissed || scheduleUnknown ? "degraded" : "operational",
       latencyMs: backgroundJobs.latencyMs,
-      detail: backgroundJobs.ok && backgroundIssueCount === 0
-        ? "صف‌های پس‌زمینه وضعیت طبیعی دارند."
-        : backgroundJobs.ok
-          ? "یک یا چند پردازش قدیمی یا متوقف‌شده نیازمند بررسی است."
-          : "وضعیت پردازش‌های پس‌زمینه قابل بررسی نیست.",
+      detail: !backgroundJobs.ok
+        ? "وضعیت پردازش‌های پس‌زمینه قابل بررسی نیست."
+        : scheduleMissed
+          ? "اجرای موفق کارهای روزانه در موعد ثبت نشده است."
+          : scheduleUnknown
+            ? "زمان آخرین اجرای کارهای روزانه قابل بررسی نیست."
+            : backgroundIssueCount
+              ? "یک یا چند پردازش قدیمی یا متوقف‌شده نیازمند بررسی است."
+              : "صف‌ها و زمان‌بندی کارهای روزانه وضعیت طبیعی دارند.",
     },
     {
       id: "email",

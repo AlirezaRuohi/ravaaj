@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-import { RouteLoading } from "@/components/navigation/RouteLoading";
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -69,7 +67,7 @@ const crowdfundingFaq = [
   },
 ];
 
-async function HamrahiPageContent() {
+export default async function HamrahiPage() {
   const initial = await getInitialHamrahi();
   const structuredData = {
     "@context": "https://schema.org",
@@ -184,13 +182,5 @@ async function HamrahiPageContent() {
         </div>
       </section>
     </>
-  );
-}
-
-export default function HamrahiPage() {
-  return (
-    <Suspense fallback={<RouteLoading kind="campaigns" label="در حال بارگذاری همراهی‌ها…" routeBoundary />}>
-      <HamrahiPageContent />
-    </Suspense>
   );
 }

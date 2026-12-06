@@ -1,5 +1,7 @@
 "use client";
 
+import { getSearchCategoryLabel } from "@/lib/search/category-taxonomy";
+import { recordSearchGap } from "@/lib/search/discovery-telemetry";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -134,6 +136,7 @@ export default function RavajSearchPage({
   const [loadingMoreServer, setLoadingMoreServer] = useState(false);
   const [liveSearchStatus, setLiveSearchStatus] = useState<"idle" | "loading" | "error">("idle");
   const liveSearchRequestRef = useRef(0);
+  const lastEmptySearch = useRef("");
   const [makerResults, setMakerResults] = useState<MakerSearchResult[]>([]);
   const [makersLoading, setMakersLoading] = useState(false);
 
@@ -242,6 +245,13 @@ export default function RavajSearchPage({
   }), [initialQuery]);
 
   useEffect(() => {
+    const term = initialQuery || (category === "all" ? "" : getSearchCategoryLabel(category));
+    if (!term || searchPageInfo?.totals.all !== 0 || lastEmptySearch.current === term) return;
+    lastEmptySearch.current = term;
+    recordSearchGap(term, "global", initialQuery ? "query" : "category");
+  }, [category, initialQuery, searchPageInfo?.totals.all]);
+
+  useEffect(() => {
     if (q === initialQuery) return;
 
     const requestId = ++liveSearchRequestRef.current;
@@ -271,6 +281,10 @@ export default function RavajSearchPage({
         setLoadedPage(Number(data.page ?? 1));
         setHasMoreServer(Boolean(data.hasMore));
         setLoadedTotals(data.totals);
+        if (q && data.totals?.all === 0 && lastEmptySearch.current !== q) {
+          lastEmptySearch.current = q;
+          recordSearchGap(q, "global");
+        }
         setVisibleCount(INITIAL_REST_RESULTS_COUNT);
         setRevealFromIndex(Number.POSITIVE_INFINITY);
         setLiveSearchStatus("idle");

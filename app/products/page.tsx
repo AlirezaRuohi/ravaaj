@@ -28,7 +28,7 @@ export async function generateMetadata({
     : {};
 }
 
-async function getInitialProducts(category?: string): Promise<{
+async function getInitialProducts(category?: string, kindGroup?: "website" | "app" | "digital"): Promise<{
   products: ApiProduct[];
   topProducts: ApiProduct[];
   sponsoredProducts: ApiProduct[];
@@ -42,6 +42,7 @@ async function getInitialProducts(category?: string): Promise<{
       pageSize: PRODUCTS_PER_PAGE,
       sort: "popular" as const,
       category,
+      kindGroup,
     };
     const [products, total] = await Promise.all([
       dbListProducts(options),
@@ -74,24 +75,29 @@ async function getInitialProducts(category?: string): Promise<{
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; type?: string | string[] }>;
 }) {
   const params = await searchParams;
   const rawCategory = Array.isArray(params.category)
     ? params.category[0]
     : params.category;
   const category = resolveProductCategoryQuery(rawCategory);
-  const initial = await getInitialProducts(category);
+  const rawType = Array.isArray(params.type) ? params.type[0] : params.type;
+  const kindGroup = rawType === "website" || rawType === "app" || rawType === "digital" ? rawType : undefined;
+  const initial = await getInitialProducts(category, kindGroup);
 
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(category ? productsCollectionStructuredData : withProductsItemList(initial.products)),
+          __html: serializeJsonLd(category || kindGroup ? productsCollectionStructuredData : withProductsItemList(initial.products)),
         }}
       />
       <ProductListClient
+        key={JSON.stringify([category, kindGroup])}
+        initialCategory={category}
+        initialKind={kindGroup}
         initialProducts={initial.products}
         initialTopProducts={initial.topProducts}
         initialSponsoredProducts={initial.sponsoredProducts}
