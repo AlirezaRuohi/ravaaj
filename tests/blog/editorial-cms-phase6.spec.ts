@@ -10,7 +10,9 @@ test("published Persian article has visible RTL content, canonical, and no-index
   await expect(articleLink).toBeVisible({ timeout: 15_000 });
   const visibleHref = await articleLink.getAttribute("href");
   if (!visibleHref) throw new Error("A public article link is required.");
-  await articleLink.click();
+  // Check the article document a crawler requests. Other tests exercise client-side navigation.
+  const article = await page.goto(visibleHref, { waitUntil: "domcontentloaded" });
+  expect(article?.status()).toBe(200);
   await expect(page.locator("article h1")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-article-reading-body]')).toBeVisible();
   const expectedCanonical = new URL(visibleHref, page.url()).href;
