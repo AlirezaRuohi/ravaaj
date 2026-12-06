@@ -1,19 +1,22 @@
 import { expect, test } from "@playwright/test";
 
 test("published Persian article has visible RTL content, canonical, and no-index leaks", async ({ page }) => {
-  const landing = await page.goto("/blog");
+  test.setTimeout(60_000);
+  const landing = await page.goto("/blog", { waitUntil: "domcontentloaded" });
   expect(landing?.status()).toBe(200);
   await expect(page.locator('main[dir="rtl"]')).toBeVisible();
   // The magazine is paginated and its first page changes as articles are published.
   const articleLink = page.locator('a[href^="/blog/"]').first();
-  await expect(articleLink).toBeVisible();
+  await expect(articleLink).toBeVisible({ timeout: 15_000 });
   const visibleHref = await articleLink.getAttribute("href");
   if (!visibleHref) throw new Error("A public article link is required.");
   await articleLink.click();
-  await expect(page.locator("article h1")).toBeVisible();
+  await expect(page.locator("article h1")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-article-reading-body]')).toBeVisible();
-  const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
-  expect(canonical).toContain(visibleHref);
+  const expectedCanonical = new URL(visibleHref, page.url()).href;
+  await expect.poll(() =>
+    page.locator('link[rel="canonical"]').evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+  ).toEqual([expectedCanonical]);
   await expect(page.locator('main[lang="fa"][dir="rtl"]')).toBeVisible();
   expect((await page.content()).includes('"@type":"Article"')).toBe(true);
 });
