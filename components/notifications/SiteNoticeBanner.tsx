@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Info, Wrench, X } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import type { SiteNotice } from "@/lib/notifications/site-notice";
@@ -25,9 +25,11 @@ export function SiteNoticeBanner() {
   const [notice, setNotice] = useState<SiteNotice | null>(null);
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const refreshing = useRef(false);
 
   const refresh = useCallback(async () => {
-    if (document.visibilityState === "hidden") return;
+    if (document.visibilityState === "hidden" || refreshing.current) return;
+    refreshing.current = true;
     try {
       const response = await fetch("/api/site-notice", { credentials: "include", cache: "no-store" });
       if (!response.ok) return;
@@ -35,6 +37,8 @@ export function SiteNoticeBanner() {
       setNotice((previous) => previous?.updatedAt === data.notice?.updatedAt ? previous : data.notice ?? null);
     } catch {
       // Public notices should never interrupt navigation if the network is offline.
+    } finally {
+      refreshing.current = false;
     }
   }, []);
 

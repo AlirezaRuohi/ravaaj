@@ -8,6 +8,14 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import type { ProductLandingKind } from "@/lib/products/presentation";
+import {
+  RECOMMENDED_PRODUCT_COUNT,
+  selectRecommendedProducts,
+  toRecommendedProduct,
+  type RecommendedProduct,
+  type RecommendedProductCandidate,
+  type RecommendedProductParticipant,
+} from "@/lib/products/recommended-products";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import {
   AppWindow,
@@ -33,11 +41,6 @@ import {
   ThumbsUp,
 } from "lucide-react";
 
-type ProductParticipant = {
-  name: string;
-  avatar?: string | null;
-};
-
 type Product = {
   slug: string;
   title: string;
@@ -53,7 +56,7 @@ type Product = {
   votes: string;
   comments: number;
   growth: string;
-  participants: ProductParticipant[];
+  participants: RecommendedProductParticipant[];
   participantCount: number;
   badge?: string;
   badgeTone?: "purple" | "green" | "blue" | "orange";
@@ -327,7 +330,7 @@ function Metric({
   );
 }
 
-function ParticipantStack({ participants, total }: { participants: ProductParticipant[]; total: number }) {
+function ParticipantStack({ participants, total }: { participants: RecommendedProductParticipant[]; total: number }) {
   const visible = participants.slice(0, 3);
   if (!visible.length) return null;
 
@@ -662,34 +665,6 @@ function HeaderBlock({
   );
 }
 
-// محصول‌های واقعی از /api/products مستقیماً روی لندینگ می‌آیند؛ دیگر لازم نیست ۷ محصول داشته باشیم
-// و هیچ کارت نمونه‌ای به‌جای دیتای واقعی نمایش داده نمی‌شود.
-type ApiProduct = {
-  slug: string;
-  name: string;
-  tagline: string;
-  description: string;
-  kind?: string;
-  primaryKind?: ProductLandingKind | null;
-  status?: string;
-  category: string;
-  cover: string;
-  icon: string;
-  supportCount?: number;
-  voteCount?: number;
-  discussionCount?: number;
-  followerCount?: number;
-  growthRank?: number;
-  growthScore?: number;
-  growthPercent?: number;
-  participants?: ProductParticipant[];
-  participantCount?: number;
-  rank?: number;
-  tags?: string[];
-  badges?: string[];
-  isLandingFeatured?: boolean;
-  publisher: PublicPublisherSummary;
-};
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
 const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
 const TAB_ICON: Record<ProductLandingKind, React.ElementType> = {
@@ -707,7 +682,7 @@ function compactCount(value?: number) {
   return n.toLocaleString("fa-IR");
 }
 
-function tabForRealProduct(product: Pick<ApiProduct, "primaryKind" | "kind">): ProductLandingKind {
+function tabForRealProduct(product: Pick<RecommendedProduct, "primaryKind" | "kind">): ProductLandingKind {
   if (product.primaryKind) return product.primaryKind;
   if (product.kind === "app") return "app";
   if (product.kind === "website") return "website";
@@ -718,7 +693,7 @@ function normalizedLabel(value: string) {
   return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-function landingBadgeFromProduct(real: ApiProduct): { badge?: string; badgeTone?: Product["badgeTone"]; isLandingFeatured: boolean } {
+function landingBadgeFromProduct(real: RecommendedProduct): { badge?: string; badgeTone?: Product["badgeTone"]; isLandingFeatured: boolean } {
   const labels = [...(real.tags ?? []), ...(real.badges ?? [])].map(normalizedLabel);
   const hasTrend = labels.some((item) => ["ترند", "trend"].includes(item));
   const hasSelected = labels.some((item) => ["منتخب امروز", "selected today", "selected_today"].includes(item));
@@ -727,7 +702,7 @@ function landingBadgeFromProduct(real: ApiProduct): { badge?: string; badgeTone?
   return { isLandingFeatured: Boolean(real.isLandingFeatured) };
 }
 
-function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Product {
+function mergeRealProduct(slot: Product, real: RecommendedProduct, index: number): Product {
   const tab = tabForRealProduct(real);
   const Icon = TAB_ICON[tab];
   const supportCount = Number(real.supportCount ?? 0);
@@ -743,7 +718,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     ...slot,
     slug: real.slug,
     title: real.name,
-    subtitle: real.tagline || real.description || "بدون توضیح",
+    subtitle: real.subtitle,
     category: real.category || tabs.find((item) => item.key === tab)?.label || "محصول دیجیتال",
     categoryIcon: Icon,
     icon: Icon,
@@ -765,11 +740,11 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
   };
 }
 
-export default function RecommendedProductsSection({ initialProducts }: { initialProducts: ApiProduct[] | null }) {
+export default function RecommendedProductsSection({ initialProducts }: { initialProducts: RecommendedProduct[] | null }) {
   const [activeTab, setActiveTab] = useState<LandingTabKey>("all");
-  const [realProducts, setRealProducts] = useState<ApiProduct[] | null>(initialProducts);
+  const [realProducts, setRealProducts] = useState<RecommendedProduct[] | null>(initialProducts);
   const [initialError, setInitialError] = useState(initialProducts === null);
-  const [tabResult, setTabResult] = useState<{ key: string; products: ApiProduct[]; error: boolean } | null>(null);
+  const [tabResult, setTabResult] = useState<{ key: string; products: RecommendedProduct[]; error: boolean } | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const activeRequestKey = `${activeTab}:${retryKey}`;
   const tabLoading = activeTab !== "all" && tabResult?.key !== activeRequestKey;
@@ -783,7 +758,7 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
       if (!response.ok) throw new Error("products unavailable");
       const data = await response.json();
       if (!Array.isArray(data.products)) throw new Error("invalid product list");
-      setRealProducts(data.products);
+      setRealProducts(selectRecommendedProducts(data.products as RecommendedProductCandidate[]));
     } catch {
       setInitialError(true);
     }
@@ -803,7 +778,10 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setTabResult({ key: requestKey, products: Array.isArray(data.products) ? data.products as ApiProduct[] : [], error: false });
+        const products = Array.isArray(data.products)
+          ? (data.products as RecommendedProductCandidate[]).slice(0, RECOMMENDED_PRODUCT_COUNT).map(toRecommendedProduct)
+          : [];
+        setTabResult({ key: requestKey, products, error: false });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
@@ -812,18 +790,13 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
     return () => controller.abort();
   }, [activeTab, retryKey]);
 
-  const rankedProducts = useMemo(
-    () => [...(realProducts ?? [])].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
+  const displayProducts = useMemo(
+    () => (realProducts ?? []).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
     [realProducts],
   );
 
-  const displayProducts = useMemo(
-    () => rankedProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
-    [rankedProducts],
-  );
-
   const filtered = useMemo(
-    () => selectedProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+    () => selectedProducts.map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
     [selectedProducts],
   );
 

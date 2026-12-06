@@ -15,6 +15,7 @@ import SponsoredProductsSection from "@/components/promotions/SponsoredProductsS
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListProducts } from "@/lib/data/products";
+import { selectRecommendedProducts } from "@/lib/products/recommended-products";
 import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
@@ -190,10 +191,12 @@ export default async function Home() {
     getHomeLandingConfig(),
     getInitialHomeNeeds(),
     getInitialHomeHamrahi(),
-    dbListProducts({ page: 1, pageSize: 24, sort: "newest" }).catch((error) => {
-      console.error("[home:products] initial server render failed", error);
-      return null;
-    }),
+    dbListProducts({ page: 1, pageSize: 24, sort: "newest" })
+      .then(selectRecommendedProducts)
+      .catch((error) => {
+        console.error("[home:products] initial server render failed", error);
+        return null;
+      }),
   ]);
   return (
     <>

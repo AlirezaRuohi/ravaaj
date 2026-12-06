@@ -98,6 +98,7 @@ import type {
 } from "./ravaj-search/types";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
+import { cleanPublicSearchParams } from "@/lib/search/query-params";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
@@ -123,34 +124,44 @@ const makerTypeLabel: Record<string, string> = {
   other: "کسب‌وکار",
 };
 
+function searchResultsKey(params?: ExtendedSearchParamsShape) {
+  const cleaned = cleanPublicSearchParams(params);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(cleaned)) {
+    if (value) query.set(key, value);
+  }
+  return query.toString();
+}
+
 export default function RavajSearchPage({
   items,
   searchPageInfo,
   searchParams,
   bannerImageSrc,
 }: RavajSearchPageProps) {
-  const [loadedItems, setLoadedItems] = useState(items);
-  const [loadedPage, setLoadedPage] = useState(searchPageInfo?.page ?? 1);
-  const [hasMoreServer, setHasMoreServer] = useState(Boolean(searchPageInfo?.hasMore));
-  const [loadedTotals, setLoadedTotals] = useState(searchPageInfo?.totals);
+  const initialQuery = searchParams?.q?.trim() ?? "";
+  const [searchText, setSearchText] = useState(initialQuery);
+  const q = searchText.trim();
+  const initialSearchKey = searchResultsKey(searchParams);
+  const requestedSearchKey = searchResultsKey({ ...searchParams, q });
+  const pageSize = searchPageInfo?.pageSize ?? 60;
+  const initialResults = useMemo(() => ({
+    key: initialSearchKey,
+    items,
+    page: searchPageInfo?.page ?? 1,
+    hasMore: Boolean(searchPageInfo?.hasMore),
+    totals: searchPageInfo?.totals,
+  }), [initialSearchKey, items, searchPageInfo?.page, searchPageInfo?.hasMore, searchPageInfo?.totals]);
+  const [loadedResults, setLoadedResults] = useState(initialResults);
+  const { items: loadedItems, page: loadedPage, hasMore: hasMoreServer, totals: loadedTotals } = loadedResults;
   const [loadingMoreServer, setLoadingMoreServer] = useState(false);
   const [liveSearchStatus, setLiveSearchStatus] = useState<"idle" | "loading" | "error">("idle");
-  const liveSearchRequestRef = useRef(0);
+  const moreResultsRequest = useRef<AbortController | null>(null);
   const lastEmptySearch = useRef("");
   const [makerResults, setMakerResults] = useState<MakerSearchResult[]>([]);
   const [makersLoading, setMakersLoading] = useState(false);
 
-  useEffect(() => scheduleEffectTask(() => {
-    setLoadedItems(items);
-    setLoadedPage(searchPageInfo?.page ?? 1);
-    setHasMoreServer(Boolean(searchPageInfo?.hasMore));
-    setLoadedTotals(searchPageInfo?.totals);
-  }), [items, searchPageInfo?.page, searchPageInfo?.hasMore, searchPageInfo?.totals]);
-
   const params = searchParams as ExtendedSearchParamsShape | undefined;
-  const initialQuery = typeof params?.q === "string" ? params.q.trim() : "";
-  const [searchText, setSearchText] = useState(initialQuery);
-  const q = searchText.trim();
   const contentType = normalizeContentTypeParam(
     params?.type ?? params?.content ?? params?.kind,
   );
@@ -252,17 +263,19 @@ export default function RavajSearchPage({
   }, [category, initialQuery, searchPageInfo?.totals.all]);
 
   useEffect(() => {
-    if (q === initialQuery) return;
+    if (requestedSearchKey === initialSearchKey) {
+      return scheduleEffectTask(() => {
+        setLoadedResults(initialResults);
+        setLiveSearchStatus("idle");
+      });
+    }
 
-    const requestId = ++liveSearchRequestRef.current;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLiveSearchStatus("loading");
-      const liveParams = new URLSearchParams(window.location.search);
-      if (q) liveParams.set("q", q);
-      else liveParams.delete("q");
+      const liveParams = new URLSearchParams(requestedSearchKey);
       liveParams.set("page", "1");
-      liveParams.set("pageSize", String(searchPageInfo?.pageSize ?? 60));
+      liveParams.set("pageSize", String(pageSize));
 
       try {
         const response = await fetch(`/api/search/items?${liveParams.toString()}`, {
@@ -276,11 +289,14 @@ export default function RavajSearchPage({
           hasMore?: boolean;
           totals?: NonNullable<RavajSearchPageProps["searchPageInfo"]>["totals"];
         };
-        if (requestId !== liveSearchRequestRef.current) return;
-        setLoadedItems(Array.isArray(data.items) ? data.items : []);
-        setLoadedPage(Number(data.page ?? 1));
-        setHasMoreServer(Boolean(data.hasMore));
-        setLoadedTotals(data.totals);
+        if (controller.signal.aborted) return;
+        setLoadedResults({
+          key: requestedSearchKey,
+          items: Array.isArray(data.items) ? data.items : [],
+          page: Number(data.page ?? 1),
+          hasMore: Boolean(data.hasMore),
+          totals: data.totals,
+        });
         if (q && data.totals?.all === 0 && lastEmptySearch.current !== q) {
           lastEmptySearch.current = q;
           recordSearchGap(q, "global");
@@ -299,7 +315,9 @@ export default function RavajSearchPage({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [initialQuery, q, searchPageInfo?.pageSize]);
+  }, [initialResults, initialSearchKey, pageSize, q, requestedSearchKey]);
+
+  useEffect(() => () => moreResultsRequest.current?.abort(), [initialResults, pageSize, requestedSearchKey]);
 
   useEffect(() => {
     if (q.length < 2) {
@@ -570,18 +588,19 @@ export default function RavajSearchPage({
       );
       return;
     }
-    if (!hasMoreServer || loadingMoreServer) return;
+    if (!hasMoreServer || loadedResults.key !== requestedSearchKey || moreResultsRequest.current) return;
+    const controller = new AbortController();
+    moreResultsRequest.current = controller;
     setLoadingMoreServer(true);
     try {
       const nextPage = loadedPage + 1;
-      const nextParams = new URLSearchParams(window.location.search);
-      if (q) nextParams.set("q", q);
-      else nextParams.delete("q");
+      const nextParams = new URLSearchParams(requestedSearchKey);
       nextParams.set("page", String(nextPage));
-      nextParams.set("pageSize", String(searchPageInfo?.pageSize ?? 60));
+      nextParams.set("pageSize", String(pageSize));
+      if (loadedTotals) nextParams.set("includeTotals", "false");
       const response = await fetch(
         `/api/search/items?${nextParams.toString()}`,
-        { cache: "no-store" },
+        { cache: "no-store", signal: controller.signal },
       );
       if (!response.ok) throw new Error("دریافت نتایج بیشتر ناموفق بود.");
       const data = (await response.json()) as {
@@ -590,20 +609,28 @@ export default function RavajSearchPage({
         hasMore?: boolean;
         totals?: NonNullable<RavajSearchPageProps["searchPageInfo"]>["totals"];
       };
+      if (controller.signal.aborted) return;
       const incoming = Array.isArray(data.items) ? data.items : [];
-      setLoadedItems((current) => {
-        const seen = new Set(current.map((item) => `${getItemKind(item)}:${item.id}`));
-        return [
+      setLoadedResults((current) => {
+        if (current !== loadedResults) return current;
+        const seen = new Set(current.items.map((item) => `${getItemKind(item)}:${item.id}`));
+        return {
           ...current,
-          ...incoming.filter((item) => !seen.has(`${getItemKind(item)}:${item.id}`)),
-        ];
+          items: [
+            ...current.items,
+            ...incoming.filter((item) => !seen.has(`${getItemKind(item)}:${item.id}`)),
+          ],
+          page: Number(data.page ?? nextPage),
+          hasMore: Boolean(data.hasMore),
+          totals: data.totals ?? current.totals,
+        };
       });
-      setLoadedPage(Number(data.page ?? nextPage));
-      setHasMoreServer(Boolean(data.hasMore));
-      if (data.totals) setLoadedTotals(data.totals);
       setRevealFromIndex(visibleCount);
       setVisibleCount((current) => current + LOAD_MORE_RESULTS_COUNT);
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn("[search] pagination failed", error);
     } finally {
+      moreResultsRequest.current = null;
       setLoadingMoreServer(false);
     }
   };
@@ -1449,7 +1476,8 @@ export default function RavajSearchPage({
                 <button
                   type="button"
                   onClick={handleLoadMoreResults}
-                  disabled={isShrinkingResults}
+                  disabled={isShrinkingResults || loadingMoreServer}
+                  aria-busy={loadingMoreServer}
                   className="group/load-more flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/90 bg-white/90 px-5 py-3.5 text-sm font-black text-slate-600 shadow-[0_10px_28px_rgba(15,23,42,0.055)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_16px_36px_rgba(109,40,217,0.14)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 sm:min-h-[60px] sm:py-4"
                 >
                   مشاهده نتایج بیشتر
@@ -2472,4 +2500,4 @@ export default function RavajSearchPage({
       </section>
     </div>
   );
-}   
+}

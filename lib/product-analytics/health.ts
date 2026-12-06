@@ -1,6 +1,8 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { productAnalyticsIngestionEnabled } from "./flags";
 import {
+  affectsProductAnalyticsCoverage,
   applyProductAnalyticsCoverageSignal,
   PRODUCT_ANALYTICS_EVENT_SCOPE,
   syncProductAnalyticsRuntimeCoverageState,
@@ -106,26 +108,29 @@ export async function recordProductAnalyticsIngestion(
   const safeReason = String(reason || "none").slice(0, 80);
   const bucketAt = fiveMinuteBucket(now);
   try {
+    const incrementStat = Prisma.sql`
+      INSERT INTO "product_analytics_ingestion_stats"
+        ("id","bucketAt","status","reason","count","lastSeenAt")
+      VALUES
+        (${crypto.randomUUID()}, ${bucketAt}, ${status}, ${safeReason}, 1, ${now})
+      ON CONFLICT ("bucketAt","status","reason")
+      DO UPDATE SET
+        "count" = "product_analytics_ingestion_stats"."count" + 1,
+        "lastSeenAt" = GREATEST(
+          "product_analytics_ingestion_stats"."lastSeenAt",
+          EXCLUDED."lastSeenAt"
+        )
+    `;
+    if (!affectsProductAnalyticsCoverage(status, safeReason)) {
+      await prisma.$executeRaw(incrementStat);
+      return;
+    }
+
     await prisma.$transaction(async (tx) => {
-      const candidateId = crypto.randomUUID();
       const rows = await tx.$queryRaw<Array<{
         id: string;
         bucketAt: Date;
-        lastSeenAt: Date;
-      }>>`
-        INSERT INTO "product_analytics_ingestion_stats"
-          ("id","bucketAt","status","reason","count","lastSeenAt")
-        VALUES
-          (${candidateId}, ${bucketAt}, ${status}, ${safeReason}, 1, ${now})
-        ON CONFLICT ("bucketAt","status","reason")
-        DO UPDATE SET
-          "count" = "product_analytics_ingestion_stats"."count" + 1,
-          "lastSeenAt" = GREATEST(
-            "product_analytics_ingestion_stats"."lastSeenAt",
-            EXCLUDED."lastSeenAt"
-          )
-        RETURNING "id","bucketAt","lastSeenAt"
-      `;
+      }>>(Prisma.sql`${incrementStat} RETURNING "id","bucketAt"`);
       const stat = rows[0];
       if (!stat) throw new Error("PRODUCT_ANALYTICS_INGESTION_STAT_UPSERT_FAILED");
 

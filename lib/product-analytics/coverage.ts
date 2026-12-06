@@ -120,6 +120,10 @@ function reasonForSignal(status: string, reason: string) {
   return null;
 }
 
+export function affectsProductAnalyticsCoverage(status: string, reason: string) {
+  return status === "accepted" || reasonForSignal(status, reason) !== null;
+}
+
 function problemSignalKey(incidentReason: string, signalAt: Date) {
   return `problem:${PRODUCT_ANALYTICS_EVENT_SCOPE}:${incidentReason}:${signalAt.toISOString()}`;
 }
@@ -183,9 +187,8 @@ export async function applyProductAnalyticsCoverageSignal(
     signalAt: Date;
   },
 ) {
-  await lockCoverageState(tx);
-
   if (input.status === "accepted") {
+    await lockCoverageState(tx);
     // Recovery must be strictly newer than the last problem signal. Equal
     // timestamps are intentionally treated as ambiguous and do not recover.
     await closeRecoverableIncidents(tx, input.signalAt);
@@ -195,6 +198,7 @@ export async function applyProductAnalyticsCoverageSignal(
   const incidentReason = reasonForSignal(input.status, input.reason);
   if (!incidentReason) return;
 
+  await lockCoverageState(tx);
   const signalKey = problemSignalKey(incidentReason, input.signalAt);
   const duplicateSignal = await tx.productAnalyticsCoverageProblemSignal.findUnique({
     where: { signalKey },

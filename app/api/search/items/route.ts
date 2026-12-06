@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbListPublicSearchPage } from "@/lib/data/public-search";
+import { dbListPublicSearchPage, dbListPublicSearchResults } from "@/lib/data/public-search";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { cleanPublicSearchParams, parsePublicSearchPagination } from "@/lib/search/query-params";
 
@@ -15,12 +15,14 @@ export async function GET(request: Request) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const url = new URL(request.url);
   const { page, pageSize } = parsePublicSearchPagination(url.searchParams);
-  const searchOptions = cleanPublicSearchParams(url.searchParams);
-  const result = await dbListPublicSearchPage({
-    ...searchOptions,
+  const options = {
+    ...cleanPublicSearchParams(url.searchParams),
     page,
     pageSize,
-  });
+  };
+  const result = page > 1 && url.searchParams.get("includeTotals") === "false"
+    ? await dbListPublicSearchResults(options)
+    : await dbListPublicSearchPage(options);
   return NextResponse.json(result, {
     headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" },
   });
