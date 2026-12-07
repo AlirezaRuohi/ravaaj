@@ -206,6 +206,7 @@ export function FaqPageClient({ items }: { items: FaqItem[] }) {
               alt="تصویر پرسش‌های متداول رواج"
               fill
               priority
+              quality={60}
               sizes="(max-width: 1024px) 100vw, 42vw"
               className="object-contain object-center p-2 sm:p-4 lg:scale-110 lg:p-3 xl:scale-100 xl:p-8 2xl:p-10"
             />
@@ -426,6 +427,7 @@ export function FaqPageClient({ items }: { items: FaqItem[] }) {
                   src={SUPPORT_IMAGE}
                   alt="پاسخ‌گویی به پرسش‌های کاربران رواج"
                   fill
+                  quality={60}
                   sizes="(max-width: 1024px) 100vw, 350px"
                   className="object-contain object-center p-2.5 sm:p-3"
                 />

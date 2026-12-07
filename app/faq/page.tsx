@@ -146,6 +146,8 @@ const structuredData = {
 export default function FaqPage() {
   return (
     <>
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" />
       <script
         id="faq-structured-data"
         type="application/ld+json"

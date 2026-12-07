@@ -52,6 +52,13 @@ export default function AboutMotion() {
     if (reduceMotion) {
       items.forEach((item) => item.setAttribute("data-visible", "true"));
     } else if (items.length) {
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      items.forEach((item, index) => {
+        item.style.setProperty("--about-delay", `${Math.min(index * 55, 330)}ms`);
+        const initiallyVisible = item.getBoundingClientRect().top <= viewportHeight * 1.12;
+        item.setAttribute("data-visible", initiallyVisible ? "true" : "false");
+      });
+
       observer = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
@@ -66,9 +73,8 @@ export default function AboutMotion() {
         },
       );
 
-      items.forEach((item, index) => {
-        item.style.setProperty("--about-delay", `${Math.min(index * 55, 330)}ms`);
-        observer?.observe(item);
+      items.forEach((item) => {
+        if (item.getAttribute("data-visible") !== "true") observer?.observe(item);
       });
     }
 

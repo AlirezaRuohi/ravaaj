@@ -181,6 +181,8 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
 export default function AboutPage() {
   return (
     <>
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
