@@ -26,7 +26,7 @@ const fake = {
     findMany: detailRead([]),
   },
   discussion: { findMany: detailRead([]), count: detailRead(0) }, reaction: { groupBy: detailRead([]) },
-  entityInteraction: { count: detailRead(0) },
+  entityInteraction: { groupBy: detailRead([]) },
 };
 const singleton = globalThis as typeof globalThis & { prisma?: PrismaClient };
 const original = singleton.prisma;
