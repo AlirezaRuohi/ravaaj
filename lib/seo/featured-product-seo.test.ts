@@ -3,9 +3,9 @@ import test from "node:test";
 import { getFeaturedProductSeo } from "./featured-product-seo";
 
 const cases = [
-  ["کوییز-آف-ترونز-quiz-of-thrones", "کوییز آف ترونز | Quiz of thrones", "دانستنی"],
-  ["زرین-چارت", "زرین چارت", "طلا"],
-  ["فولیتا", "فولیتا", "هوش مصنوعی"],
+  ["کوییز-آف-ترونز-quiz-of-thrones", "کوییز آف ترونز | Quiz of thrones", "سؤال و جواب"],
+  ["زرین-چارت", "زرین چارت", "قیمت"],
+  ["فولیتا", "فولیتا", "کتاب دیجیتال"],
   ["تمشک-فلو", "تمشک فلو", "اتوماسیون"],
 ] as const;
 
@@ -15,7 +15,8 @@ test("each verified product gets distinct search-intent metadata and meaningful 
     const item = getFeaturedProductSeo(slug, name);
     assert.ok(item, slug);
     assert.ok(item.title.includes(term), slug);
-    assert.ok(item.description.length >= 90 && item.description.length <= 170, slug);
+    assert.ok(item.title.length <= 60, slug);
+    assert.ok(item.description.length >= 90 && item.description.length <= 160, slug);
     assert.ok(item.heading.length > 20, slug);
     assert.equal(item.benefits.length, 3, slug);
     assert.ok(item.evaluation.length > 30, slug);
