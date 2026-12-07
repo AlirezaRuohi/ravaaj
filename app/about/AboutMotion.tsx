@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import responsiveStyles from "./about-responsive.module.css";
 import photoStyles from "./about-team-photos.module.css";
 
-const ALIREZA_LINKEDIN = "https://www.linkedin.com/in/alireza-rohi-b60465230/";
 
 export default function AboutMotion() {
   useEffect(() => {
@@ -27,27 +26,7 @@ export default function AboutMotion() {
       photoSlots[1].setAttribute("role", "img");
     }
 
-    const alirezaCard = memberCards?.[0];
-    const mahdiarCard = memberCards?.[1];
-    const alirezaGithub = alirezaCard?.querySelector<HTMLAnchorElement>(
-      'a[href="https://github.com/AlirezaRuohi"]',
-    );
-    const mahdiarLinkedIn = mahdiarCard?.querySelector<HTMLAnchorElement>(
-      'a[href*="linkedin.com/in/mahdiar-shabannia"]',
-    );
-    const alirezaLinksGrid = alirezaGithub?.parentElement;
 
-    if (
-      alirezaLinksGrid &&
-      mahdiarLinkedIn &&
-      !alirezaCard?.querySelector<HTMLAnchorElement>('a[href*="linkedin.com/in/alireza-rohi-b60465230"]')
-    ) {
-      const linkedIn = mahdiarLinkedIn.cloneNode(true) as HTMLAnchorElement;
-      linkedIn.href = ALIREZA_LINKEDIN;
-      alirezaLinksGrid.classList.remove("grid-cols-1");
-      alirezaLinksGrid.classList.add("grid-cols-2");
-      alirezaLinksGrid.appendChild(linkedIn);
-    }
 
     if (reduceMotion || typeof IntersectionObserver === "undefined") {
       items.forEach((item) => item.setAttribute("data-visible", "true"));
