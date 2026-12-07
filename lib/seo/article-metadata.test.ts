@@ -5,6 +5,7 @@ import { getArticleSeoDescription, normalizeArticleSeoTitle } from "./article-me
 test("article SEO titles do not repeat the Ravaaj brand suffix", () => {
   assert.equal(normalizeArticleSeoTitle("چرا محصولات دیجیتال خوب در ایران دیده نمی‌شوند؟ | رواج"), "چرا محصولات دیجیتال خوب در ایران دیده نمی‌شوند؟");
   assert.equal(normalizeArticleSeoTitle("راهنمای رشد محصول | مجله رواج"), "راهنمای رشد محصول");
+  assert.equal(normalizeArticleSeoTitle("عنوان | رواج | مجله رواج"), "عنوان");
 });
 
 test("long AI-era article descriptions use a concise, intent-matched summary", () => {
