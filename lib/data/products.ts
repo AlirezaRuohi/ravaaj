@@ -812,7 +812,7 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, voteCount, publisherIdentity, legacyPublicCreator, discussionTotal] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, interactionCounts, publisherIdentity, legacyPublicCreator, discussionTotal] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, select: discussionPageSelect,
@@ -820,9 +820,7 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
-    prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
-    prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
-    prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "vote" } }),
+    prisma.entityInteraction.groupBy({ by: ["type"], where: { entityType: "product", slug: p.slug }, _count: { _all: true } }),
     p.ownerWorkspaceId ? resolvePublisherIdentity(p.ownerWorkspaceId) : Promise.resolve(null),
     !p.ownerWorkspaceId && p.creator?.username
       ? getPublicPersonProfileByUsername(p.creator.username)
@@ -830,6 +828,10 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
     prisma.discussion.count({ where: { productId: p.id, moderationStatus: "published", deletedAt: null } }),
   ]);
 
+  const interactionCount = (type: string) => interactionCounts.find((item) => item.type === type)?._count._all ?? 0;
+  const supportCount = interactionCount("support");
+  const followerCount = interactionCount("follow");
+  const voteCount = interactionCount("vote");
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
   const liveDiscussions = await mapDiscussionPage(discussions.slice(0, DISCUSSION_PAGE_SIZE), makerUserIds, userId);
 

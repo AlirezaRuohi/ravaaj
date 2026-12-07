@@ -18,9 +18,10 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
-import { listPublishedBlogArticles } from "@/lib/blog/article-store";
+import { listPublishedBlogArticlesByCategoryKeys } from "@/lib/blog/article-store";
 import Link from "next/link";
 import { getFeaturedProductSeo } from "@/lib/seo/featured-product-seo";
+import { getProductMetadataOverride } from "@/lib/seo/product-metadata-overrides";
 import { createBreadcrumbList, createDirectoryEntity } from "@/lib/seo/directory-structured-data";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +44,14 @@ export async function generateMetadata({ params }: ProductPageProps) {
   }
 
   const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
+  const metadataOverride = getProductMetadataOverride(product.slug);
+  const tagline = product.tagline?.trim() ?? "";
+  const longDescription = product.description?.trim() ?? "";
+  const fallbackDescription = tagline.length >= 70 ? tagline : longDescription || tagline;
   const desc = featuredSeo?.description
-    || product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
+    || metadataOverride?.description
+    || fallbackDescription.slice(0, 160)
+    || `«${product.name}» در رواج`;
   const canonical = getCanonicalProductUrl(product.slug);
   const title = featuredSeo?.title || `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
@@ -126,6 +133,7 @@ async function ProductPageContent({ slug, userId, product }: {
   product: NonNullable<Awaited<ReturnType<typeof dbGetProductBySlug>>>;
 }) {
   const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
+  const seoDescription = featuredSeo?.description || getProductMetadataOverride(product.slug)?.description || product.description || product.tagline;
 
   const linkedHub = productCategoryHubForLabel(product.category);
   const [counts, state, growthTools, qualifiedHub, publicArticles] = await Promise.all([
@@ -135,7 +143,7 @@ async function ProductPageContent({ slug, userId, product }: {
     linkedHub && publicProductIndexingDecision(product).indexable
       ? getQualifiedProductCategoryHub(linkedHub.slug)
       : Promise.resolve(null),
-    linkedHub ? listPublishedBlogArticles() : Promise.resolve([]),
+    linkedHub ? listPublishedBlogArticlesByCategoryKeys(linkedHub.blogKeys, 2) : Promise.resolve([]),
   ]);
   const relevantArticles = linkedHub
     ? publicArticles.filter((article) => linkedHub.blogKeys.some((key) => key === article.categoryKey)).slice(0, 2)
@@ -153,7 +161,7 @@ async function ProductPageContent({ slug, userId, product }: {
         "@id": `${productUrl}#webpage`,
         url: productUrl,
         name: product.name,
-        description: featuredSeo?.description || product.description || product.tagline,
+        description: seoDescription,
         inLanguage: "fa-IR",
         isPartOf: { "@id": `${siteUrl}#website` },
         publisher: { "@id": `${siteUrl}#organization` },
@@ -162,7 +170,7 @@ async function ProductPageContent({ slug, userId, product }: {
       },
       createDirectoryEntity({
         name: product.name,
-        description: product.description || product.tagline,
+        description: seoDescription,
         url: productUrl,
         identifier: product.slug,
         images: productImages,

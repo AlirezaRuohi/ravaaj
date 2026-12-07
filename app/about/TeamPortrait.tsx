@@ -23,6 +23,7 @@ export default function TeamPortrait({ name, initials, imageSrc, tone }: TeamPor
           alt={"عکس " + name}
           fill
           sizes="(max-width: 639px) 92vw, (max-width: 899px) 42vw, (max-width: 1100px) 34vw, 44vw"
+          quality={60}
           className="object-cover object-[center_30%]"
           loading="lazy"
           onError={() => setImageFailed(true)}
