@@ -348,9 +348,11 @@ export default function ProductListClient({
 
   const refreshTopProducts = useCallback(async () => {
     try {
-      const response = await fetch("/api/products?page=1&pageSize=3&sort=popular", {
+      const response = await fetch("/api/products?page=1&pageSize=3&sort=popular&includeTotal=false", {
         credentials: "include",
         cache: "no-store",
+        // The products API can infer a category from a same-origin referrer.
+        referrerPolicy: "no-referrer",
       });
       const payload = await readJsonResponse<{ products?: ApiProduct[] }>(response, "دریافت رتبه‌بندی محصولات");
       if (!response.ok || !Array.isArray(payload.products)) return;
@@ -693,7 +695,8 @@ export default function ProductListClient({
           {initialCategory && (
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
               <strong>دسته‌بندی {initialCategory}</strong>
-              <Link href="/products#products-list" className="font-bold text-violet-700">همه دسته‌بندی‌ها</Link>
+              <Link href="/categories" className="font-bold text-violet-700">همه دسته‌بندی‌ها</Link>
+              <Link href="/products#products-list" className="font-bold text-violet-700">حذف فیلتر دسته‌بندی</Link>
             </div>
           )}
           <FiltersSection
