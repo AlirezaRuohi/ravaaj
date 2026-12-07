@@ -49,7 +49,7 @@ export default function AboutMotion() {
       alirezaLinksGrid.appendChild(linkedIn);
     }
 
-    if (reduceMotion) {
+    if (reduceMotion || typeof IntersectionObserver === "undefined") {
       items.forEach((item) => item.setAttribute("data-visible", "true"));
     } else if (items.length) {
       const viewportHeight = window.innerHeight || document.documentElement.clientHeight;

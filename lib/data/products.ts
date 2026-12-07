@@ -928,16 +928,14 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
 }
 
 const memoProductDetail = requestMemo(loadProductBySlug);
-const cachedPublicProductDetail = publicReadCache("product-detail", (slug: string) => loadProductBySlug(slug), 30);
-const cachedPublicMetadata = publicReadCache("product-public-metadata", loadPublicProductMetadata, 30);
+const memoPublicMetadata = requestMemo(loadPublicProductMetadata);
 
 export async function dbGetProductBySlug(rawSlug: string, userId?: string) {
-  const slug = decodeSlug(rawSlug);
-  return userId ? memoProductDetail(slug, userId) : cachedPublicProductDetail(slug);
+  return memoProductDetail(decodeSlug(rawSlug), userId);
 }
 
 export async function dbGetPublicProductMetadata(rawSlug: string) {
-  return cachedPublicMetadata(decodeSlug(rawSlug));
+  return memoPublicMetadata(decodeSlug(rawSlug));
 }
 
 async function productGalleryLimitForWorkspace(workspaceId?: string | null) {
