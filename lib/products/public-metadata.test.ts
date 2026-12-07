@@ -95,9 +95,9 @@ test("lean metadata matches rendered public detail, including noindex, media and
     detailQueriesAllowed = true;
     const detail = await data.dbGetProductBySlug(row.slug);
     assert.ok(metadata); assert.ok(detail);
-    assert.equal(detail.supportCount, 4);
-    assert.equal(detail.followerCount, 3);
-    assert.equal(detail.voteCount, 2);
+    assert.equal(detail.stats.supporters, new Intl.NumberFormat("fa-IR").format(4));
+    assert.equal(detail.stats.followers, new Intl.NumberFormat("fa-IR").format(3));
+    assert.equal(detail.stats.votes, new Intl.NumberFormat("fa-IR").format(2));
     for (const key of Object.keys(metadata) as (keyof typeof metadata)[]) assert.deepEqual(metadata[key], detail[key], key);
     assert.deepEqual(publicProductIndexingDecision(metadata), publicProductIndexingDecision(detail));
   }
