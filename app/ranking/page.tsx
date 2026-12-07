@@ -4,6 +4,7 @@ import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { publicWeeklyItems } from "@/lib/data/public-discovery-metrics";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { dbListProducts } from "@/lib/data/products";
+import { publicReadCache } from "@/lib/cache/public-discovery";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -183,8 +184,10 @@ async function loadRankingData() {
   };
 }
 
+const getCachedRankingData = publicReadCache("ranking-page", loadRankingData, 15);
+
 export default async function RankingPage() {
-  const ranking = await loadRankingData();
+  const ranking = await getCachedRankingData();
   return (
     <>
       <RankingClient
