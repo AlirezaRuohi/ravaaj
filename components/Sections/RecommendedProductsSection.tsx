@@ -561,7 +561,7 @@ function LeadersCard({ products }: { products: Product[] }) {
   return (
     <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
-        <h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر</h3>
+        <h2 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر</h2>
         <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">
           زنده
           <BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" />
