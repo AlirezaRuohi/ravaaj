@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
 import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 
 const fixture = () => ({
@@ -31,11 +30,14 @@ const fake = {
 };
 const singleton = globalThis as typeof globalThis & { prisma?: PrismaClient };
 const original = singleton.prisma;
-const interactionDelegate = prisma.entityInteraction as unknown as Record<string, unknown>;
-const originalGroupBy = interactionDelegate.groupBy;
+let interactionDelegate: Record<string, unknown> | null = null;
+let originalGroupBy: unknown;
 let data: typeof import("@/lib/data/products");
 before(async () => {
   singleton.prisma = fake as unknown as PrismaClient;
+  const db = await import("@/lib/db/prisma");
+  interactionDelegate = db.prisma.entityInteraction as unknown as Record<string, unknown>;
+  originalGroupBy = interactionDelegate.groupBy;
   Object.defineProperty(interactionDelegate, "groupBy", {
     configurable: true,
     writable: true,
@@ -48,8 +50,10 @@ before(async () => {
   data = await import("@/lib/data/products");
 });
 after(() => {
-  if (originalGroupBy === undefined) delete interactionDelegate.groupBy;
-  else Object.defineProperty(interactionDelegate, "groupBy", { configurable: true, writable: true, value: originalGroupBy });
+  if (interactionDelegate) {
+    if (originalGroupBy === undefined) delete interactionDelegate.groupBy;
+    else Object.defineProperty(interactionDelegate, "groupBy", { configurable: true, writable: true, value: originalGroupBy });
+  }
   if (original) singleton.prisma = original;
   else delete singleton.prisma;
 });
