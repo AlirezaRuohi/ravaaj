@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PRODUCTS_PER_PAGE = 16;
+const PODIUM_SIZE = 3;
 const FEATURED_PLACEMENT_ENABLED = false;
 const FEATURED_PLACEMENT_AUTO_LIMIT = 8;
 
@@ -30,7 +31,6 @@ export async function generateMetadata({
 
 async function getInitialProducts(category?: string): Promise<{
   products: ApiProduct[];
-  topProducts: ApiProduct[];
   sponsoredProducts: ApiProduct[];
   total: number;
   totalPages: number;
@@ -50,7 +50,6 @@ async function getInitialProducts(category?: string): Promise<{
     return {
       loaded: true,
       products,
-      topProducts: products.slice(0, 3),
       // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
       sponsoredProducts: FEATURED_PLACEMENT_ENABLED
         ? products.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
@@ -63,11 +62,19 @@ async function getInitialProducts(category?: string): Promise<{
     return {
       loaded: false,
       products: [],
-      topProducts: [],
       sponsoredProducts: [],
       total: 0,
       totalPages: 1,
     };
+  }
+}
+
+async function getGlobalTopProducts(): Promise<ApiProduct[]> {
+  try {
+    return await dbListProducts({ page: 1, pageSize: PODIUM_SIZE, sort: "popular" });
+  } catch (error) {
+    console.error("[products:page] global ranking failed", error);
+    return [];
   }
 }
 
@@ -81,7 +88,11 @@ export default async function ProductsPage({
     ? params.category[0]
     : params.category;
   const category = resolveProductCategoryQuery(rawCategory);
-  const initial = await getInitialProducts(category);
+  const [initial, globalTopProducts] = await Promise.all([
+    getInitialProducts(category),
+    category ? getGlobalTopProducts() : Promise.resolve(undefined),
+  ]);
+  const topProducts = globalTopProducts ?? initial.products.slice(0, PODIUM_SIZE);
 
   return (
     <>
@@ -92,8 +103,10 @@ export default async function ProductsPage({
         }}
       />
       <ProductListClient
+        key={category}
+        initialCategory={category}
         initialProducts={initial.products}
-        initialTopProducts={initial.topProducts}
+        initialTopProducts={topProducts}
         initialSponsoredProducts={initial.sponsoredProducts}
         initialTotal={initial.total}
         initialTotalPages={initial.totalPages}

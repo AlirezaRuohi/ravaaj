@@ -181,6 +181,7 @@ function statusDot(status: ProductStatus) {
 }
 
 type ProductListClientProps = {
+  initialCategory?: string;
   initialProducts?: ApiProduct[];
   initialTopProducts?: ApiProduct[];
   initialSponsoredProducts?: ApiProduct[];
@@ -190,6 +191,7 @@ type ProductListClientProps = {
 };
 
 export default function ProductListClient({
+  initialCategory,
   initialProducts = [],
   initialTopProducts = [],
   initialSponsoredProducts = [],
@@ -240,6 +242,7 @@ export default function ProductListClient({
       sort: sort === "newest" ? "newest" : sort === "support" ? "support" : "popular",
     });
     if (search.trim()) params.set("q", search.trim());
+    if (initialCategory) params.set("category", initialCategory);
     if (activeType !== "همه" && typeToKind[activeType]) params.set("kind", typeToKind[activeType]!);
     if (activeStatuses.length) params.set("status", activeStatuses.map((status) => statusToGroup[status]).filter(Boolean).join(","));
     return startListRequest({
@@ -272,7 +275,7 @@ export default function ProductListClient({
       },
       onSettled: () => setIsLoadingProducts(false),
     });
-  }, [activeStatuses, activeType, currentPage, initialDataLoaded, search, sort]);
+  }, [activeStatuses, activeType, currentPage, initialCategory, initialDataLoaded, search, sort]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -324,9 +327,11 @@ export default function ProductListClient({
 
   const refreshTopProducts = useCallback(async () => {
     try {
-      const response = await fetch("/api/products?page=1&pageSize=3&sort=popular", {
+      const response = await fetch("/api/products?page=1&pageSize=3&sort=popular&includeTotal=false", {
         credentials: "include",
         cache: "no-store",
+        // The products API can infer a category from a same-origin referrer.
+        referrerPolicy: "no-referrer",
       });
       const payload = await readJsonResponse<{ products?: ApiProduct[] }>(response, "دریافت رتبه‌بندی محصولات");
       if (!response.ok || !Array.isArray(payload.products)) return;
@@ -657,6 +662,13 @@ export default function ProductListClient({
 
           <SponsoredProductsRail products={sponsoredProducts} />
 
+          {initialCategory && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+              <strong>دسته‌بندی {initialCategory}</strong>
+              <Link href="/categories" className="font-bold text-violet-700">همه دسته‌بندی‌ها</Link>
+              <Link href="/products#products-list" className="font-bold text-violet-700">حذف فیلتر دسته‌بندی</Link>
+            </div>
+          )}
           <FiltersSection
             search={search}
             setSearch={setSearch}
