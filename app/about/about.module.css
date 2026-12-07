@@ -394,7 +394,8 @@
     animation: none;
   }
 
-  .reveal {
+  .reveal,
+  .reveal[data-visible="false"] {
     opacity: 1;
     transform: none;
     transition: none;

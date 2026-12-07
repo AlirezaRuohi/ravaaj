@@ -595,11 +595,8 @@ function validatedNeedMediaUrl(value: unknown, label = "رسانه"): string {
 function slugify(value: string): string { return makeSlug(value, "need"); }
 
 const memoNeedDetail = requestMemo((slug: string, viewerUserId?: string | null) => loadNeedDetailBySlug(slug, { viewerUserId }));
-const cachedPublicNeedDetail = publicReadCache("need-detail", (slug: string) => loadNeedDetailBySlug(slug, { viewerUserId: null }), 30);
 export async function dbGetNeedDetailBySlug(rawSlug: string, options?: { viewerUserId?: string | null }) {
-  const slug = decodeSlug(rawSlug);
-  const viewerUserId = options?.viewerUserId ?? null;
-  return viewerUserId ? memoNeedDetail(slug, viewerUserId) : cachedPublicNeedDetail(slug);
+  return memoNeedDetail(decodeSlug(rawSlug), options?.viewerUserId ?? null);
 }
 
 async function uniqueSlug(base: string): Promise<string> {
