@@ -4,7 +4,7 @@ const ARTICLE_SEO_DESCRIPTIONS: Record<string, string> = {
 
 export function normalizeArticleSeoTitle(value: string | null | undefined): string {
   return (value ?? "")
-    .replace(/\s*(?:\||–|—)\s*(?:مجله\s+)?رواج\s*$/u, "")
+    .replace(/(?:\s*(?:\||–|—)\s*(?:مجله\s+)?رواج\s*)+$/u, "")
     .replace(/\s+/g, " ")
     .trim();
 }
