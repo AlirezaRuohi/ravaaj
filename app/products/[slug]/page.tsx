@@ -164,7 +164,7 @@ async function ProductPageContent({ slug, userId, product }: {
       },
       createDirectoryEntity({
         name: product.name,
-        description: product.description || product.tagline,
+        description: seoDescription,
         url: productUrl,
         identifier: product.slug,
         images: productImages,
