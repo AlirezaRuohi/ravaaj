@@ -6,6 +6,7 @@ import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { TERMS_SEO_DESCRIPTION } from "@/lib/seo/p2-page-metadata";
 
 const SITE_URL = getPublicSiteUrl();
 
@@ -14,8 +15,7 @@ const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
 const HERO_IMAGE_URL = `${SITE_URL}/images/terms-hero.webp`;
 
 const SEO_TITLE = "قوانین و شرایط استفاده از رواج";
-const SEO_DESCRIPTION =
-  "متن کامل قوانین و شرایط استفاده از رواج؛ شامل حساب کاربری، ثبت و انتشار محصول، همراهی‌ها، پرداخت و کارمزد، بازگشت وجه، حریم خصوصی، شکایت‌ها و مسئولیت کاربران و سازندگان.";
+const SEO_DESCRIPTION = TERMS_SEO_DESCRIPTION;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

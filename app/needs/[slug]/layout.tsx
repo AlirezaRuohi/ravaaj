@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { dbGetNeedDetailBySlug } from "@/lib/data/needs";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getNeedSeoTitle } from "@/lib/seo/p2-page-metadata";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const siteUrl = getPublicSiteUrl();
 
 // تایتل و متادیتای اختصاصی هر نیاز؛ قالب نام برند از needs/layout اعمال می‌شود.
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -11,14 +13,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const need = await dbGetNeedDetailBySlug(slug).catch(() => null);
   if (!need) return { title: "نیاز پیدا نشد", robots: { index: false, follow: false } };
 
+  const seoTitle = getNeedSeoTitle(need.title);
   const description = (need.description || need.summary || `نیاز «${need.title}» در رواج.`).slice(0, 160);
   const canonical = `/needs/${need.slug}`;
   return {
-    title: need.title,
+    title: seoTitle,
     description,
     alternates: { canonical },
     openGraph: {
-      title: `${need.title} | رواج`,
+      title: seoTitle,
       description,
       type: "article",
       url: canonical,
@@ -26,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
     twitter: {
       card: "summary_large_image",
-      title: `${need.title} | رواج`,
+      title: seoTitle,
       description,
       images: need.cover ? [need.cover] : undefined,
     },

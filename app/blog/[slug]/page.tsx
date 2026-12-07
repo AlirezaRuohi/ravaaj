@@ -15,6 +15,7 @@ import {
   listPublishedBlogArticles,
 } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getArticleSeoDescription, normalizeArticleSeoTitle } from "@/lib/seo/article-metadata";
 import { blogCategoryHubSlug } from "@/lib/seo/product-category-hubs";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { getPublicSiteUrl } from "@/lib/site-url";
@@ -78,18 +79,20 @@ export async function generateMetadata({
 
   const imagePath = getBlogArticleCoverPath(article);
   const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
-  const seoTitle = article.source === "legacy"
+  const rawSeoTitle = article.source === "legacy"
     ? LEGACY_SEO_TITLES[article.slug] || article.seoTitle || article.title
     : article.seoTitle || article.title;
+  const seoTitle = normalizeArticleSeoTitle(rawSeoTitle) || article.title;
+  const seoDescription = getArticleSeoDescription(article.slug, article.seoDescription, article.excerpt);
 
   return {
     title: `${seoTitle} | مجله رواج`,
-    description: article.seoDescription || article.excerpt,
+    description: seoDescription,
     keywords: article.seoKeywords,
     alternates: { canonical: articleUrl },
     openGraph: {
       title: seoTitle,
-      description: article.seoDescription || article.excerpt,
+      description: seoDescription,
       url: articleUrl,
       type: "article",
       siteName: "رواج",
@@ -109,7 +112,7 @@ export async function generateMetadata({
     twitter: {
       card: "summary_large_image",
       title: seoTitle,
-      description: article.seoDescription || article.excerpt,
+      description: seoDescription,
       images: [imagePath],
     },
     robots: { index: true, follow: true },
@@ -132,6 +135,7 @@ export default async function BlogArticlePage({
 
   const imagePath = getBlogArticleCoverPath(article);
   const imageUrl = absoluteUrl(imagePath);
+  const seoDescription = getArticleSeoDescription(article.slug, article.seoDescription, article.excerpt);
   const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
   const publishedLabel = new Intl.DateTimeFormat("fa-IR", {
     year: "numeric",
@@ -161,7 +165,7 @@ export default async function BlogArticlePage({
       {
         "@type": "Article",
         headline: article.title,
-        description: article.seoDescription || article.excerpt,
+        description: seoDescription,
         image: [imageUrl],
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
