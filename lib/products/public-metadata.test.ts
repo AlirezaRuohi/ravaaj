@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
 import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 
 const fixture = () => ({
@@ -30,12 +31,28 @@ const fake = {
 };
 const singleton = globalThis as typeof globalThis & { prisma?: PrismaClient };
 const original = singleton.prisma;
+const interactionDelegate = prisma.entityInteraction as unknown as Record<string, unknown>;
+const originalGroupBy = interactionDelegate.groupBy;
 let data: typeof import("@/lib/data/products");
 before(async () => {
   singleton.prisma = fake as unknown as PrismaClient;
+  Object.defineProperty(interactionDelegate, "groupBy", {
+    configurable: true,
+    writable: true,
+    value: detailRead([
+      { type: "support", _count: { _all: 4 } },
+      { type: "follow", _count: { _all: 3 } },
+      { type: "vote", _count: { _all: 2 } },
+    ]),
+  });
   data = await import("@/lib/data/products");
 });
-after(() => { if (original) singleton.prisma = original; else delete singleton.prisma; });
+after(() => {
+  if (originalGroupBy === undefined) delete interactionDelegate.groupBy;
+  else Object.defineProperty(interactionDelegate, "groupBy", { configurable: true, writable: true, value: originalGroupBy });
+  if (original) singleton.prisma = original;
+  else delete singleton.prisma;
+});
 
 test("public metadata uses one narrow query, decodes Persian slugs and excludes private fields", async () => {
   row = fixture(); reads = []; detailQueriesAllowed = false;
@@ -74,6 +91,9 @@ test("lean metadata matches rendered public detail, including noindex, media and
     detailQueriesAllowed = true;
     const detail = await data.dbGetProductBySlug(row.slug);
     assert.ok(metadata); assert.ok(detail);
+    assert.equal(detail.supportCount, 4);
+    assert.equal(detail.followerCount, 3);
+    assert.equal(detail.voteCount, 2);
     for (const key of Object.keys(metadata) as (keyof typeof metadata)[]) assert.deepEqual(metadata[key], detail[key], key);
     assert.deepEqual(publicProductIndexingDecision(metadata), publicProductIndexingDecision(detail));
   }
