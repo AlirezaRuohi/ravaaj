@@ -14,6 +14,7 @@ import ConnectivityMonitor from "@/components/connectivity/ConnectivityMonitor";
 import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { RAVAAJ_BRAND_NAME, RAVAAJ_BRAND_ALIASES, RAVAAJ_BRAND_DEFINITION } from "@/lib/seo/brand-facts";
 
 const SITE_URL = getPublicSiteUrl();
 
@@ -54,10 +55,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@type": "Organization",
     "@id": `${SITE_URL}#organization`,
     founder: { "@id": `${SITE_URL}/about#alireza-rohi` },
-    name: "رواج",
-    alternateName: ["Rawag", "Ravaaj"],
+    name: RAVAAJ_BRAND_NAME,
+    alternateName: RAVAAJ_BRAND_ALIASES,
     url: SITE_URL,
-    description: "پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازندگان نرم‌افزارها و سرویس‌های آنلاین.",
+    description: RAVAAJ_BRAND_DEFINITION,
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",
@@ -78,8 +79,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": `${SITE_URL}#website`,
-    name: "رواج",
-    alternateName: ["Rawag", "Ravaaj"],
+    name: RAVAAJ_BRAND_NAME,
+    alternateName: RAVAAJ_BRAND_ALIASES,
     url: SITE_URL,
     inLanguage: "fa-IR",
     publisher: { "@id": `${SITE_URL}#organization` },
