@@ -8,6 +8,7 @@ import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { isOwnerProductLocked } from "@/lib/products/rejection-policy";
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { requestMemo } from "@/lib/cache/request-memo";
+import { getEntityCounts } from "@/lib/data/interactions";
 import { publicReadCache } from "@/lib/cache/public-discovery";
 import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
 import { prisma } from "@/lib/db/prisma";
@@ -803,16 +804,25 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
   }
 }
 
+// Share the same live counts between detail statistics and initial interaction controls.
+// This memo lives only for the current request; mutation/API reads remain uncached.
+const memoDetailInteractionCounts = requestMemo((slug: string) => getEntityCounts("product", slug));
+
+export function getProductDetailInteractionCounts(rawSlug: string) {
+  return memoDetailInteractionCounts(decodeSlug(rawSlug));
+}
+
 async function loadProductBySlug(rawSlug: string, userId?: string): Promise<ProductDetail | undefined> {
   const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
   const p = await findPublicProductDetailRow(slug);
   if (!p) return undefined;
-  const canPreview = Boolean(userId) && await userCanManageOwnedEntity({
-    userId: userId!,
-    ownerWorkspaceId: p.ownerWorkspaceId,
-    legacyOwnerUserId: p.creatorId,
-  });
-  if (!PUBLIC_REVIEW_STATUSES.includes(p.status) && !canPreview) return undefined;
+  if (!PUBLIC_REVIEW_STATUSES.includes(p.status)) {
+    if (!userId || !(await userCanManageOwnedEntity({
+      userId,
+      ownerWorkspaceId: p.ownerWorkspaceId,
+      legacyOwnerUserId: p.creatorId,
+    }))) return undefined;
+  }
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
@@ -836,7 +846,7 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
-    prisma.entityInteraction.groupBy({ by: ["type"], where: { entityType: "product", slug: p.slug }, _count: { _all: true } }),
+    getProductDetailInteractionCounts(p.slug),
     p.ownerWorkspaceId ? resolvePublisherIdentity(p.ownerWorkspaceId) : Promise.resolve(null),
     !p.ownerWorkspaceId && p.creator?.username
       ? getPublicPersonProfileByUsername(p.creator.username)
@@ -844,10 +854,9 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
     prisma.discussion.count({ where: { productId: p.id, moderationStatus: "published", deletedAt: null } }),
   ]);
 
-  const interactionCount = (type: string) => interactionCounts.find((item) => item.type === type)?._count._all ?? 0;
-  const supportCount = interactionCount("support");
-  const followerCount = interactionCount("follow");
-  const voteCount = interactionCount("vote");
+  const supportCount = interactionCounts.support;
+  const followerCount = interactionCounts.follow;
+  const voteCount = interactionCounts.vote;
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
   const liveDiscussions = await mapDiscussionPage(discussions.slice(0, DISCUSSION_PAGE_SIZE), makerUserIds, userId);
 
