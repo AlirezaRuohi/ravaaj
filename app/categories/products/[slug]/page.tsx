@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
+import { listPublishedBlogArticlesByCategoryKeys } from "@/lib/blog/article-store";
+import { getRelatedArticlesForProductCategoryHub } from "@/lib/seo/product-category-hubs";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
@@ -33,6 +35,11 @@ export default async function ProductCategoryHubPage({ params }: Props) {
   if (!qualified) notFound();
 
   const { hub, products } = qualified;
+  const publicArticles = await listPublishedBlogArticlesByCategoryKeys(hub.blogKeys, 3).catch((error) => {
+    console.error("[seo:category-hub] related articles unavailable", hub.slug, error);
+    return [];
+  });
+  const relatedArticles = getRelatedArticlesForProductCategoryHub(hub, publicArticles);
   const url = `${SITE_URL}${hub.href}`;
   const structuredData = {
     "@context": "https://schema.org",
@@ -108,6 +115,18 @@ export default async function ProductCategoryHubPage({ params }: Props) {
               <Link href="/needs">نیازهای واقعی بازار</Link>
               <Link href="/products">همهٔ محصولات</Link>
             </div>
+            {relatedArticles.length ? (
+              <nav aria-labelledby="hub-related-articles-title" className="mt-7 border-t border-slate-200 pt-6">
+                <h3 id="hub-related-articles-title" className="text-base font-black text-slate-950">راهنماهای مرتبط با {hub.title}</h3>
+                <ul className="mt-3 grid gap-3 text-sm leading-7 sm:grid-cols-2">
+                  {relatedArticles.map((article) => (
+                    <li key={article.slug}>
+                      <Link href={`/blog/${encodeURIComponent(article.slug)}`} className="font-bold text-violet-700 underline underline-offset-4 hover:text-violet-900">{article.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
           </section>
         </div>
       </main>
