@@ -72,10 +72,10 @@ function rankGrowth(scored: ProductGrowthScored[]): Map<string, ProductGrowthInf
 }
 
 // تجمیع تعامل‌ها (support/follow/vote/save) برای یک نوع موجودیت
-async function interactionTotals(entityType: "product" | "need" | "campaign"): Promise<InteractionTotals> {
+async function interactionTotals(entityType: "product" | "need" | "campaign", slugs?: string[]): Promise<InteractionTotals> {
   const rows = await prisma.entityInteraction.groupBy({
     by: ["slug", "type"],
-    where: { entityType },
+    where: { entityType, ...(slugs ? { slug: { in: slugs } } : {}) },
     _count: { _all: true },
   });
   const by = { support: new Map<string, number>(), follow: new Map<string, number>(), vote: new Map<string, number>(), save: new Map<string, number>() };
@@ -98,10 +98,10 @@ async function loadProductRanking(): Promise<Map<string, RankInfo>> {
 
   const idToSlug = new Map(products.map((p) => [p.id, p.slug] as const));
   const [it, discussions] = await Promise.all([
-    interactionTotals("product"),
+    interactionTotals("product", products.map((product) => product.slug)),
     prisma.discussion.groupBy({
       by: ["productId"],
-      where: { productId: { not: null }, deletedAt: null, moderationStatus: "published" },
+      where: { productId: { in: products.map((product) => product.id) }, deletedAt: null, moderationStatus: "published" },
       _count: { _all: true },
     }),
   ]);
@@ -184,7 +184,7 @@ async function loadProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
 
   const [interactions, discussions, reactions] = await Promise.all([
     prisma.entityInteraction.findMany({
-      where: { entityType: "product", createdAt: { gte: lookbackStart } },
+      where: { entityType: "product", slug: { in: products.map((product) => product.slug) }, createdAt: { gte: lookbackStart } },
       select: { slug: true, type: true, createdAt: true },
     }),
     prisma.discussion.findMany({
@@ -300,8 +300,8 @@ async function loadNeedRanking(): Promise<Map<string, RankInfo>> {
 
   const idToSlug = new Map(needs.map((n) => [n.id, n.slug] as const));
   const [it, discussions, needSignals] = await Promise.all([
-    interactionTotals("need"),
-    prisma.discussion.groupBy({ by: ["needId"], where: { needId: { not: null } }, _count: { _all: true } }),
+    interactionTotals("need", needs.map((need) => need.slug)),
+    prisma.discussion.groupBy({ by: ["needId"], where: { needId: { in: needs.map((need) => need.id) } }, _count: { _all: true } }),
     getNeedSignalCountsForSlugs(needs.map((need) => need.slug)),
   ]);
 
@@ -351,7 +351,7 @@ async function loadCampaignRanking(): Promise<Map<string, RankInfo>> {
   if (campaigns.length === 0) return new Map();
 
   const [it, payments] = await Promise.all([
-    interactionTotals("campaign"),
+    interactionTotals("campaign", campaigns.map((campaign) => campaign.slug)),
     prisma.payment.findMany({
       where: { campaignId: { in: campaigns.map((campaign) => campaign.id) }, status: PaymentStatus.success },
       select: { campaignId: true, userId: true, amount: true, id: true, campaignOrder: { select: { rewardShippingCost: true } } },
