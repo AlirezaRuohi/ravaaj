@@ -377,14 +377,14 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
         data-product-placement-id="home-recommended-products"
         dir="rtl"
         itemScope
-        itemType="https://schema.org/Product"
+        itemType="https://schema.org/Thing"
         aria-labelledby={`${product.slug}-title`}
         aria-describedby={`${product.slug}-description`}
         className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-amber-300 bg-white p-3 shadow-[0_18px_50px_rgba(124,58,237,0.14)] transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_28px_70px_rgba(124,58,237,0.20)] sm:rounded-[30px] sm:p-4"
       >
         <meta itemProp="name" content={product.title} />
         <meta itemProp="description" content={product.subtitle} />
-        <meta itemProp="category" content={product.category} />
+        <meta itemProp="disambiguatingDescription" content={product.category} />
         <meta itemProp="url" content={product.productHref} />
         {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
         <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className="relative block h-[152px] overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-[168px] sm:rounded-[28px] xl:h-[184px]">
@@ -442,7 +442,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
       data-product-placement-id="home-recommended-products"
       dir="rtl"
       itemScope
-      itemType="https://schema.org/Product"
+      itemType="https://schema.org/Thing"
       aria-labelledby={`${product.slug}-title`}
       aria-describedby={`${product.slug}-description`}
       className={cn(
@@ -453,7 +453,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
     >
       <meta itemProp="name" content={product.title} />
       <meta itemProp="description" content={product.subtitle} />
-      <meta itemProp="category" content={product.category} />
+      <meta itemProp="disambiguatingDescription" content={product.category} />
       <meta itemProp="url" content={product.productHref} />
       {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
       <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className={cn("relative block overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
