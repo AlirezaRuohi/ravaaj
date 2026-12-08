@@ -255,6 +255,7 @@ async function resolveSimilarProducts(value: unknown, currentSlug: string): Prom
     select: { slug: true, title: true, tagline: true, coverImage: true, gallery: true, metadata: true },
   });
 
+  if (!rows.length) return [];
   const rankMap = await computeRanking();
   const bySlug = new Map(rows.map((row) => [row.slug, row]));
   const byTitle = new Map(rows.map((row) => [row.title, row]));
@@ -811,18 +812,14 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
-  const makerMemberRows = p.ownerWorkspaceId
-    ? await prisma.workspaceMember.findMany({
+  const makerMemberRowsPromise = p.ownerWorkspaceId
+    ? prisma.workspaceMember.findMany({
         where: { workspaceId: p.ownerWorkspaceId, status: "active" },
         select: { userId: true },
       })
-    : [];
-  const makerUserIds = new Set([
-    ...makerMemberRows.map((item) => item.userId),
-    ...(p.creatorId ? [p.creatorId] : []),
-  ]);
+    : Promise.resolve([]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, interactionCounts, publisherIdentity, legacyPublicCreator, discussionTotal] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, interactionCounts, publisherIdentity, legacyPublicCreator, discussionTotal, makerMemberRows] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, select: discussionPageSelect,
@@ -836,6 +833,11 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
       ? getPublicPersonProfileByUsername(p.creator.username)
       : Promise.resolve(null),
     prisma.discussion.count({ where: { productId: p.id, moderationStatus: "published", deletedAt: null } }),
+    makerMemberRowsPromise,
+  ]);
+  const makerUserIds = new Set([
+    ...makerMemberRows.map((item) => item.userId),
+    ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
   const supportCount = interactionCounts.support;
