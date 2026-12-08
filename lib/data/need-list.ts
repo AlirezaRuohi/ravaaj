@@ -86,13 +86,14 @@ export function getNeedListData(options: NeedListQuery & { includeMine?: boolean
       const row = rowsBySlug.get(slug);
       return row ? [row] : [];
     });
-    const [solutionResult, publisherResult] = await Promise.allSettled([
+    const [solutionResult, publisherResult, viewerStatesResult] = await Promise.allSettled([
       deriveNeedSolutionStatuses(pageRows),
       resolvePublisherIdentities(
         pageRows
           .map((row) => row.ownerWorkspaceId)
           .filter((id): id is string => Boolean(id)),
       ),
+      user ? getEntityStatesForSlugs(user.id, "need", result.needs.map((need) => need.slug)) : Promise.resolve(null),
     ]);
     const solutionStatuses = solutionResult.status === "fulfilled" ? solutionResult.value : new Map<string, "بدون راه‌حل">();
     const publisherIdentities = publisherResult.status === "fulfilled" ? publisherResult.value : new Map();
@@ -118,12 +119,12 @@ export function getNeedListData(options: NeedListQuery & { includeMine?: boolean
       };
     });
     if (user) {
-      try {
-        const states = await getEntityStatesForSlugs(user.id, "need", visibleNeeds.map((need) => need.slug));
-        for (const need of visibleNeeds) need.supported = states[need.slug]?.support ?? false;
-      } catch (error) {
+      if (viewerStatesResult.status === "fulfilled") {
+        const states = viewerStatesResult.value;
+        for (const need of visibleNeeds) need.supported = states?.[need.slug]?.support ?? false;
+      } else {
         degradedReasons.push("viewer_interactions");
-        console.error("[needs:list] viewer interaction enrichment failed", error);
+        console.error("[needs:list] viewer interaction enrichment failed", viewerStatesResult.reason);
       }
     }
     return { ...result, needs: visibleNeeds, degraded: degradedReasons.length > 0, degradedReasons };
