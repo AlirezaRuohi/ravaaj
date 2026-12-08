@@ -61,6 +61,25 @@ export function productCategoryHubForLabel(label: string | null | undefined) {
   )) ?? null;
 }
 
+/** Select only already-public articles fetched by the store; preserve its newest-first order. */
+export function getRelatedArticlesForProductCategoryHub<T extends { slug: string; categoryKey: string }>(
+  hub: ProductCategoryHub,
+  articles: readonly T[],
+  limit = 3,
+): T[] {
+  if (!Number.isFinite(limit) || limit < 1) return [];
+  const keys = new Set<string>(hub.blogKeys);
+  const seen = new Set<string>();
+  const selected: T[] = [];
+  for (const article of articles) {
+    if (!article.slug.trim() || !keys.has(article.categoryKey) || seen.has(article.slug)) continue;
+    seen.add(article.slug);
+    selected.push(article);
+    if (selected.length >= Math.min(3, Math.trunc(limit))) break;
+  }
+  return selected;
+}
+
 export function blogCategoryHubSlug(categoryKey: string) {
   const mappings: Record<string, string> = {
     product: "development-product",
