@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   MIN_CATEGORY_HUB_PRODUCTS, PRODUCT_CATEGORY_HUBS, blogCategoryHubSlug,
   filterEligibleCategoryProducts, getProductCategoryHub, hasEnoughCategoryContent,
-  productCategoryHubForLabel,
+  productCategoryHubForLabel, getRelatedArticlesForProductCategoryHub,
   type CategoryProductCandidate,
 } from "./product-category-hubs";
 
@@ -51,4 +51,23 @@ test("category page and sitemap require two distinct approved, genuinely indexab
   assert.ok(hasEnoughCategoryContent(eligible));
   assert.equal(hasEnoughCategoryContent([valid("real-1")]), false);
   assert.equal(hasEnoughCategoryContent([]), false);
+});
+
+
+test("category links select at most three distinct relevant articles in published-store order", () => {
+  const hub = getProductCategoryHub("marketing-sales")!;
+  const articles = [
+    { slug: "unrelated", categoryKey: "users" },
+    { slug: "new-growth", categoryKey: "growth" },
+    { slug: "new-growth", categoryKey: "growth" },
+    { slug: "", categoryKey: "marketing" },
+    { slug: "marketing-guide", categoryKey: "marketing" },
+    { slug: "older-growth", categoryKey: "growth" },
+    { slug: "fourth", categoryKey: "marketing" },
+  ];
+  assert.deepEqual(getRelatedArticlesForProductCategoryHub(hub, articles).map(a => a.slug), ["new-growth", "marketing-guide", "older-growth"]);
+  assert.deepEqual(getRelatedArticlesForProductCategoryHub(hub, articles, 2).map(a => a.slug), ["new-growth", "marketing-guide"]);
+  assert.deepEqual(getRelatedArticlesForProductCategoryHub(hub, articles, 99).map(a => a.slug), ["new-growth", "marketing-guide", "older-growth"]);
+  assert.deepEqual(getRelatedArticlesForProductCategoryHub(hub, articles, 0), []);
+  assert.deepEqual(getRelatedArticlesForProductCategoryHub(hub, [articles[0]]), []);
 });
