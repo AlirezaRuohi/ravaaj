@@ -22,6 +22,7 @@ import AboutMotion from "./AboutMotion";
 import AdditionalTeamMembers from "./AdditionalTeamMembers";
 import styles from "./about.module.css";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { RAVAAJ_BRAND_DEFINITION } from "@/lib/seo/brand-facts";
 
 const SITE_URL = getPublicSiteUrl();
 const HERO_IMAGE = "/images/about/hero.webp";
@@ -64,8 +65,7 @@ const structuredData = {
       name: "درباره رواج",
       url: `${SITE_URL}/about`,
       inLanguage: "fa-IR",
-      description:
-        "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
+      description: RAVAAJ_BRAND_DEFINITION,
       isPartOf: { "@id": `${SITE_URL}#website` },
       about: { "@id": `${SITE_URL}#organization` },
       mainEntity: { "@id": `${SITE_URL}#organization` },
@@ -227,7 +227,7 @@ export default function AboutPage() {
               </h1>
 
               <p className="mx-auto mt-4 max-w-[680px] text-sm font-semibold leading-7 text-slate-600 sm:mt-5 sm:text-base sm:leading-8 md:text-lg md:leading-9 lg:mx-0">
-                برای پیدا کردن یک محصول تازه، شناختن سازنده‌اش یا حتی فهمیدن اینکه به درد ما می‌خورد یا نه، معمولاً باید بین چند سایت و شبکه اجتماعی بگردیم. رواج را ساختیم تا این مسیر جمع‌وجورتر شود.
+                {RAVAAJ_BRAND_DEFINITION} رواج را ساختیم تا پیدا کردن محصول و شناخت سازنده‌اش آسان‌تر شود.
               </p>
 
               <div className="mt-6 flex flex-col justify-center gap-3 sm:mt-7 sm:flex-row sm:flex-wrap lg:justify-start">
