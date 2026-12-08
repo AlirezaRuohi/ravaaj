@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
+import { withRequestMemo } from "@/lib/cache/request-memo";
 
 const fixture = () => ({
   id: "p1", slug: "محصول", title: "محصول واقعی", status: "approved",
@@ -16,6 +17,7 @@ const fixture = () => ({
 let row: ReturnType<typeof fixture> | null = fixture();
 let reads: unknown[] = [];
 let detailQueriesAllowed = false;
+let interactionCountReads = 0;
 const detailRead = <T>(value: T) => async () => {
   assert.equal(detailQueriesAllowed, true, "metadata must not load detail enrichment");
   return value;
@@ -41,11 +43,15 @@ before(async () => {
   Object.defineProperty(interactionDelegate, "groupBy", {
     configurable: true,
     writable: true,
-    value: detailRead([
-      { type: "support", _count: { _all: 4 } },
-      { type: "follow", _count: { _all: 3 } },
-      { type: "vote", _count: { _all: 2 } },
-    ]),
+    value: async (query: { where?: { slug?: unknown } }) => {
+      assert.equal(detailQueriesAllowed, true, "metadata must not load detail enrichment");
+      if (typeof query.where?.slug === "string") interactionCountReads++;
+      return [
+        { type: "support", _count: { _all: 4 } },
+        { type: "follow", _count: { _all: 3 } },
+        { type: "vote", _count: { _all: 2 } },
+      ];
+    },
   });
   data = await import("@/lib/data/products");
 });
@@ -102,4 +108,30 @@ test("lean metadata matches rendered public detail, including noindex, media and
     assert.deepEqual(publicProductIndexingDecision(metadata), publicProductIndexingDecision(detail));
   }
   detailQueriesAllowed = false;
+});
+
+
+test("detail and initial controls share one count query per request, with fresh reads next request", async () => {
+  row = fixture();
+  detailQueriesAllowed = true;
+  interactionCountReads = 0;
+  try {
+    for (let request = 1; request <= 2; request++) {
+      await withRequestMemo(async () => {
+        const detail = await data.dbGetProductBySlug("محصول");
+        const counts = await data.getProductDetailInteractionCounts(encodeURIComponent("محصول"));
+        assert.ok(detail);
+        assert.deepEqual(counts, { save: 0, support: 4, follow: 3, vote: 2 });
+        assert.equal(detail.stats.supporters, new Intl.NumberFormat("fa-IR").format(counts.support));
+        assert.equal(interactionCountReads, request);
+      });
+    }
+  } finally { detailQueriesAllowed = false; }
+});
+
+test("nonpublic product remains unavailable to guests and unrelated viewers", async () => {
+  row = { ...fixture(), status: "draft" };
+  detailQueriesAllowed = false;
+  assert.equal(await data.dbGetProductBySlug("محصول"), undefined);
+  assert.equal(await data.dbGetProductBySlug("محصول", "unrelated-viewer"), undefined);
 });
