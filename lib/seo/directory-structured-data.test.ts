@@ -81,3 +81,11 @@ test("product listing and detail routes consume the directory structured-data he
   assert.doesNotMatch(listing, /"@type":\s*"Product"/);
   assert.doesNotMatch(detail, /"@type":\s*"Product"/);
 });
+
+test("landing product cards use directory entities in all variants without commerce claims", () => {
+  const landing = readFileSync("components/Sections/RecommendedProductsSection.tsx", "utf8");
+  assert.doesNotMatch(landing, /schema\.org\/Product\b/);
+  assert.equal((landing.match(/itemType="https:\/\/schema\.org\/Thing"/g) ?? []).length, 2);
+  assert.equal((landing.match(/itemProp="disambiguatingDescription"/g) ?? []).length, 2);
+  assert.doesNotMatch(landing, /itemProp="(?:category|offers|review|aggregateRating|price|priceCurrency)"/);
+});
