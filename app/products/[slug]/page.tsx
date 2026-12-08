@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { RouteLoading } from "@/components/navigation/RouteLoading";
 import RavajProductDetailPage from "@/components/products/RavajProductDetailPage";
-import { dbGetProductBySlug, dbGetPublicProductMetadata } from "@/lib/data/products";
-import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
+import { dbGetProductBySlug, dbGetPublicProductMetadata, getProductDetailInteractionCounts } from "@/lib/data/products";
+import { getEntityState } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -137,7 +137,7 @@ async function ProductPageContent({ slug, userId, product }: {
 
   const linkedHub = productCategoryHubForLabel(product.category);
   const [counts, state, growthTools, qualifiedHub, publicArticles] = await Promise.all([
-    getEntityCounts("product", slug),
+    getProductDetailInteractionCounts(slug),
     userId ? getEntityState(userId, "product", slug) : Promise.resolve(undefined),
     getPublicProductGrowthTools(slug),
     linkedHub && publicProductIndexingDecision(product).indexable
