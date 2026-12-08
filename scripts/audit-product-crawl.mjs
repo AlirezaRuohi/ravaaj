@@ -16,7 +16,7 @@ if (urls.length === 0) {
       if (page.protocol !== "https:" || !page.pathname.startsWith("/products/")) {
         throw new Error("Provide a full HTTPS product detail URL.");
       }
-      const expectedCanonical = `https://www.ravaaj.ir${page.pathname}`;
+      const expectedCanonical = `https://ravaaj.ir${page.pathname}`;
       const response = await fetch(page, { headers: { "user-agent": "RawagProductCrawlAudit/1.0", accept: "text/html" }, signal: AbortSignal.timeout(20_000) });
       const html = await response.text();
       const result = auditProductHtml({ html, status: response.status, headers: response.headers, expectedCanonical, preview });
