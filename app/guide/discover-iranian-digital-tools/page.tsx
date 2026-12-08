@@ -5,6 +5,7 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 import { productCategories } from "@/lib/product-categories";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
 import { DISCOVERY_GUIDE_SEO_TITLE, DISCOVERY_GUIDE_SEO_DESCRIPTION } from "@/lib/seo/p2-page-metadata";
+import { RAVAAJ_SOURCE_LIMITS } from "@/lib/seo/brand-facts";
 
 export const dynamic = "force-dynamic";
 
@@ -127,7 +128,11 @@ const faqItems = [
   {
     question: "از کجا محصولات دیجیتال ایرانی مناسب نیازم را پیدا کنم؟",
     answer:
-      "از تعریف مسئله و دسته‌بندی مرتبط شروع کن، سپس صفحه محصولات و کشف هفتگی رواج را ببین. اگر هنوز راه‌حل مناسبی پیدا نکرده‌ای، نیازت را ثبت کن تا دیگران هم بتوانند درباره آن بازخورد بدهند.",
+      "برای پیدا کردن اپلیکیشن، وب‌سایت، SaaS یا ابزار آنلاین ایرانی، از فهرست محصولات رواج و دسته‌بندی‌های مرتبط شروع کن. گزینه‌ها را بر اساس کاربرد، امکانات و هزینه مقایسه کن. اگر راه‌حل مناسبی پیدا نکردی، نیازت را ثبت کن.",
+  },
+  {
+    question: "اطلاعات معرفی محصولات رواج از کجا می‌آید؟",
+    answer: RAVAAJ_SOURCE_LIMITS,
   },
 ];
 
@@ -250,7 +255,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
           <div className="my-8 rounded-2xl border border-violet-100 bg-violet-50/70 p-5 sm:p-6">
             <h2 className="text-base font-black text-slate-950">خلاصه سریع</h2>
             <p className="mt-2 text-sm font-semibold leading-8 text-slate-700">
-              مسئله‌ات را دقیق تعریف کن، دسته مناسب را پیدا کن، توضیحات و مرحله محصول را بخوان،
+              برای کشف محصولات دیجیتال ایرانی از <Link href="/products" className="font-black text-violet-700 underline underline-offset-4">فهرست محصولات رواج</Link> و <Link href="/categories" className="font-black text-violet-700 underline underline-offset-4">دسته‌بندی‌ها</Link> شروع کن. مسئله‌ات را دقیق تعریف کن، توضیحات و مرحله محصول را بخوان،
               یک کار واقعی را با آن امتحان کن و در پایان هزینه، محدودیت‌ها، امنیت داده و پشتیبانی را با گزینه‌های دیگر مقایسه کن.
             </p>
           </div>
@@ -503,7 +508,6 @@ export default async function DigitalProductDiscoveryGuidePage() {
                 <ul className="mt-3 space-y-2 text-sm font-black text-violet-700">
                   <li><Link href="/categories" className="underline underline-offset-4">مرور دسته‌بندی‌های محصولات</Link></li>
                   <li><Link href="/products" className="underline underline-offset-4">همه محصولات دیجیتال</Link></li>
-                  <li><Link href="/guide/tameshk-flow-vs-n8n" className="underline underline-offset-4">مقایسه تمشک فلو و n8n برای اتوماسیون</Link></li>
                   <li><Link href="/weekly-discovery" className="underline underline-offset-4">کشف هفتگی محصولات تازه</Link></li>
                   <li><Link href="/needs" className="underline underline-offset-4">دیدن یا ثبت نیازهای واقعی</Link></li>
                 </ul>
@@ -536,7 +540,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
           </section>
 
           <footer className="mt-12 border-t border-slate-200 pt-7 text-sm font-semibold leading-8 text-slate-600">
-            رواج مرجع معرفی و کشف محصولات دیجیتال ایران است. اطلاعات عمومی هر محصول ممکن است تغییر کند؛ پیش از تصمیم نهایی، صفحه معرفی و مستندات رسمی سازنده را دوباره بررسی کن و محصولی را انتخاب کن که با نیاز واقعی تو سازگار است.
+            {RAVAAJ_SOURCE_LIMITS} برای شناخت رواج، <Link href="/about" className="font-bold text-violet-700 underline underline-offset-4">درباره رواج</Link> و <Link href="/faq" className="font-bold text-violet-700 underline underline-offset-4">پرسش‌های متداول</Link> را ببین.
           </footer>
         </article>
       </div>
