@@ -24,10 +24,12 @@ export default async function DigitalProductReportPage() {
           "@context": "https://schema.org", "@type": "Dataset", "@id": url + "#dataset",
           name: REPORT_TITLE, description: REPORT_DESCRIPTION, url, inLanguage: "fa-IR",
           creator: { "@id": getPublicSiteUrl() + "#organization" },
+          distribution: { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: url + "/data.json" },
           variableMeasured: ["تعداد محصولات دیجیتال عمومی واجد شرایط", "تعداد نیازهای عمومی واجد شرایط", "تعداد محصولات بر اساس موضوع", "تعداد رکوردهای فعلاً عمومی بر اساس ماه انتشار"],
           measurementTechnique: "شمارش رکوردهای فعلاً عمومی واجد شرایط، بدون شمارش رکوردهای خصوصی و حذف‌شده؛ ماه‌های کامل میلادی بر اساس UTC.",
         }) }} />
         <p className="mt-4 text-sm text-slate-600">زمان استخراج: <time dateTime={report.asOf}>{new Intl.DateTimeFormat("fa-IR", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(report.asOf))}</time> (تهران)</p>
+        <a href={REPORT_PATH + "/data.json"} download className="mt-3 inline-flex text-sm font-bold text-violet-700 underline underline-offset-4">دریافت داده‌های تجمیعی (JSON)</a>
         <section className="mt-8" aria-labelledby="report-answer">
           <h2 id="report-answer" className="text-xl font-black">در رواج چند محصول و نیاز عمومی ثبت شده است؟</h2>
           <p className="mt-3 leading-8">در زمان استخراج، {format.format(report.products)} محصول دیجیتال عمومی واجد معیارهای معرفی و {format.format(report.needs)} نیاز عمومی واجد شرایط در رواج وجود دارد.</p>
