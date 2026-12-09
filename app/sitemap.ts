@@ -8,6 +8,8 @@ import { publicProductIndexingDecision, metadataSeoNoIndex } from "@/lib/seo/pro
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { isTestCampaignSlug } from "@/lib/seo/indexing-policy";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
+import { getEcosystemReport } from "@/lib/seo/ecosystem-report-data";
+import { REPORT_PATH } from "@/lib/seo/ecosystem-report";
 
 const SITE_URL = getPublicSiteUrl();
 
@@ -139,11 +141,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const campaigns = campaignsResult.status === "fulfilled" ? campaignsResult.value : [];
     const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
     const makers = makersResult.status === "fulfilled" ? makersResult.value : [];
-    const qualifiedCategoryHubs = await listQualifiedProductCategoryHubs();
+    const [qualifiedCategoryHubs, ecosystemReport] = await Promise.all([listQualifiedProductCategoryHubs(), getEcosystemReport()]);
 
     return [
       ...base,
       ...blogEntries,
+      ...(ecosystemReport && ecosystemReport.products > 0 ? [{ url: `${SITE_URL}${REPORT_PATH}`, changeFrequency: "weekly" as const, priority: 0.65 }] : []),
       ...qualifiedCategoryHubs.map(({ hub, products: categoryProducts }) => ({
         url: `${SITE_URL}${hub.href}`,
         lastModified: categoryProducts.reduce((latest, product) => product.updatedAt > latest ? product.updatedAt : latest, categoryProducts[0].updatedAt),
