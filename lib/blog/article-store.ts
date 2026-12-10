@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requestMemo } from "@/lib/cache/request-memo";
 import { Prisma, type Article } from "@prisma/client";
 import { z } from "zod";
 import { blogCategories, type BlogArticle, type BlogArticleSection, type BlogCategoryKey } from "@/app/blog/articles";
@@ -317,10 +318,38 @@ export async function listPublishedBlogArticlesByCategoryKeys(
   return rows.map(toPublicArticle);
 }
 
-export async function getPublicBlogArticleBySlug(slugValue: string): Promise<PublicBlogArticle | null> {
+export const getPublicBlogArticleBySlug = requestMemo(async (slugValue: string): Promise<PublicBlogArticle | null> => {
   const slug = normalizeBlogSlug(slugValue);
   const row = await prisma.article.findUnique({ where: { slug } });
   return row && isArticlePublic(row) ? toPublicArticle(row) : null;
+});
+
+/** Read only public article slugs; never resurrect archived editorial material. */
+export async function listPublicBlogSlugs(slugs: readonly string[]): Promise<string[]> {
+  if (!slugs.length) return [];
+  const rows = await prisma.article.findMany({
+    where: { AND: [articlePublicWhere(), { slug: { in: [...new Set(slugs)] } }] },
+    select: { slug: true },
+  });
+  return rows.map(row => row.slug);
+}
+
+/** Related cards need metadata only, not every full article document. */
+export async function listRelatedPublicBlogCards(slug: string, categoryKey: BlogCategoryKey) {
+  const select = { slug: true, title: true, readTimeMinutes: true, publishedAt: true, scheduledAt: true, createdAt: true } as const;
+  const orderBy = [{ publishedAt: "desc" as const }, { createdAt: "desc" as const }];
+  const same = await prisma.article.findMany({
+    where: { AND: [articlePublicWhere(), { slug: { not: slug }, categoryKey }] },
+    select, orderBy, take: 3,
+  });
+  const other = same.length === 3 ? [] : await prisma.article.findMany({
+    where: { AND: [articlePublicWhere(), { slug: { not: slug }, categoryKey: { not: categoryKey } }] },
+    select, orderBy, take: 3 - same.length,
+  });
+  return [...same, ...other].map(row => ({
+    slug: row.slug, title: row.title, publishedAt: effectivePublishedAt(row).toISOString(),
+    readTime: `${row.readTimeMinutes.toLocaleString("fa-IR")} دقیقه مطالعه`,
+  }));
 }
 
 export async function getBlogArticleRedirectBySlug(slugValue: string): Promise<string | null> {
