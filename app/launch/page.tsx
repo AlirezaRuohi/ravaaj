@@ -15,6 +15,10 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { listPublicBlogSlugs } from "@/lib/blog/article-store";
+import { resolvePublicLaunchLinks } from "@/lib/seo/blog-links";
+
+export const dynamic = "force-dynamic";
 
 const SITE_URL = getPublicSiteUrl();
 const PAGE_PATH = "/launch";
@@ -166,7 +170,7 @@ const faq = [
 ];
 
 const relatedLinks = [
-  { href: "/blog/find-first-100-users", label: "اولین ۱۰۰ کاربر را از کجا پیدا کنیم؟" },
+  { href: "/blog/get-first-100-users", label: "اولین ۱۰۰ کاربر را از کجا پیدا کنیم؟" },
   { href: "/weekly-discovery", label: "کشف محصولات و لانچ‌های تازه این هفته" },
   { href: "/hamrahi", label: "همراهی‌ها؛ بازخورد و کاربران اولیه" },
   { href: "/products", label: "کشف محصولات تازه در رواج" },
@@ -174,7 +178,8 @@ const relatedLinks = [
   { href: "/blog", label: "مجله رواج؛ راهنماهای ساخت، لانچ و رشد" },
 ];
 
-const structuredData = {
+function launchStructuredData(publicStages: typeof stages) {
+  return {
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -203,8 +208,8 @@ const structuredData = {
       "@type": "ItemList",
       "@id": `${PAGE_URL}#launch-process`,
       name: "مسیر لانچ و رشد محصول",
-      numberOfItems: stages.length,
-      itemListElement: stages.map((stage, index) => ({
+      numberOfItems: publicStages.length,
+      itemListElement: publicStages.map((stage, index) => ({
         "@type": "ListItem",
         position: index + 1,
         name: stage.title,
@@ -231,8 +236,14 @@ const structuredData = {
     },
   ],
 };
+}
 
-export default function LaunchGrowthPage() {
+export default async function LaunchGrowthPage() {
+  const articleSlugs = [...stages, ...relatedLinks].filter(item => item.href.startsWith("/blog/")).map(item => item.href.slice(6));
+  const publicSlugs = await listPublicBlogSlugs(articleSlugs).catch(() => []);
+  const publicStages = resolvePublicLaunchLinks(stages, publicSlugs, true);
+  const publicRelatedLinks = resolvePublicLaunchLinks(relatedLinks, publicSlugs);
+  const structuredData = launchStructuredData(publicStages);
   return (
     <>
       <script
@@ -285,7 +296,7 @@ export default function LaunchGrowthPage() {
             </div>
 
             <div className="mt-10 grid gap-5 md:grid-cols-2">
-              {stages.map((stage) => {
+              {publicStages.map((stage) => {
                 const Icon = stage.icon;
                 return (
                   <article
@@ -376,7 +387,7 @@ export default function LaunchGrowthPage() {
             <div className="mt-12 rounded-[28px] bg-slate-950 p-6 text-white sm:p-8">
               <h2 className="text-2xl font-black">مطالعه بیشتر برای سازنده‌ها</h2>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {relatedLinks.map((item) => (
+                {publicRelatedLinks.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
