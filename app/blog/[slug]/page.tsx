@@ -12,13 +12,15 @@ import {
   getBlogArticleCoverPath,
   getBlogArticleRedirectBySlug,
   getPublicBlogArticleBySlug,
-  listPublishedBlogArticles,
+  listRelatedPublicBlogCards,
 } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getArticleSeoDescription, normalizeArticleSeoTitle } from "@/lib/seo/article-metadata";
 import { blogCategoryHubSlug } from "@/lib/seo/product-category-hubs";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { legacyPublicArticleReplacement } from "@/lib/seo/blog-links";
+import { getEditorialSupplement } from "@/lib/seo/blog-editorial-supplements";
 import styles from "../blog.module.css";
 
 const SITE_URL = getPublicSiteUrl();
@@ -130,6 +132,8 @@ export default async function BlogArticlePage({
   if (!article) {
     const newSlug = await getBlogArticleRedirectBySlug(slug);
     if (newSlug) permanentRedirect(`/blog/${encodeURIComponent(newSlug)}`);
+    const replacement = legacyPublicArticleReplacement(slug);
+    if (replacement && await getPublicBlogArticleBySlug(replacement)) permanentRedirect(`/blog/${encodeURIComponent(replacement)}`);
     notFound();
   }
 
@@ -144,36 +148,32 @@ export default async function BlogArticlePage({
     timeZone: "Asia/Tehran",
   }).format(new Date(article.publishedAt));
 
-  const allArticles = await listPublishedBlogArticles();
   const associatedHubSlug = blogCategoryHubSlug(article.categoryKey);
-  const qualifiedHub = associatedHubSlug ? await getQualifiedProductCategoryHub(associatedHubSlug) : null;
+  const [relatedArticles, qualifiedHub] = await Promise.all([
+    listRelatedPublicBlogCards(article.slug, article.categoryKey).catch(() => []),
+    associatedHubSlug ? getQualifiedProductCategoryHub(associatedHubSlug).catch(() => null) : Promise.resolve(null),
+  ]);
   const verifiedProductExamples = VERIFIED_PRODUCT_EXAMPLES[article.slug as keyof typeof VERIFIED_PRODUCT_EXAMPLES] ?? null;
-  const relatedArticles = [
-    ...allArticles.filter(
-      (candidate) =>
-        candidate.slug !== article.slug && candidate.categoryKey === article.categoryKey,
-    ),
-    ...allArticles.filter(
-      (candidate) =>
-        candidate.slug !== article.slug && candidate.categoryKey !== article.categoryKey,
-    ),
-  ].slice(0, 3);
+  const supplement = getEditorialSupplement(article.slug);
 
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Article",
+        "@type": "BlogPosting",
+        "@id": `${articleUrl}#article`,
+        url: articleUrl,
         headline: article.title,
         description: seoDescription,
         image: [imageUrl],
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
         inLanguage: "fa-IR",
-        mainEntityOfPage: articleUrl,
+        mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
+        isPartOf: { "@id": `${SITE_URL}#website` },
         articleSection: article.category,
         keywords: article.seoKeywords.join(", "),
-        author: { "@id": `${SITE_URL}#organization` },
+        author: { "@type": "Organization", "@id": `${SITE_URL}#organization`, name: "رواج", url: `${SITE_URL}/about` },
         publisher: { "@id": `${SITE_URL}#organization` },
       },
       {
@@ -220,6 +220,8 @@ export default async function BlogArticlePage({
             <div className="mt-5 flex items-center gap-2 text-xs font-extrabold text-slate-500">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
               <time dateTime={article.publishedAt}>انتشار: {publishedLabel}</time>
+              <span aria-hidden="true">·</span>
+              <Link href="/about" className="underline underline-offset-4">ناشر: رواج</Link>
             </div>
           </header>
 
@@ -233,6 +235,13 @@ export default async function BlogArticlePage({
           />
 
           <div className={styles.articleBody} data-article-reading-body>
+            {supplement ? <section aria-labelledby="article-direct-answer">
+              <h2 id="article-direct-answer">{supplement.question}</h2>
+              <p>{supplement.answer}</p>
+              {supplement.steps ? <ol>{supplement.steps.map(step => <li key={step}>{step}</li>)}</ol> : null}
+              {supplement.sources ? <p>برای مطالعه بیشتر: {supplement.sources.map((source, index) => <span key={source.url}>{index > 0 ? "؛ " : ""}<a href={source.url} rel="noopener noreferrer" target="_blank">{source.title}</a></span>)}</p> : null}
+              <p><Link href={supplement.related.href}>{supplement.related.label}</Link></p>
+            </section> : null}
             <ArticleRichContent document={article.richDocument} />
           </div>
 
