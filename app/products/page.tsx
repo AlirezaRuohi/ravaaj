@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { publicListingIndexMetadata } from "@/lib/seo/indexing-policy";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
 import { ChevronDown } from "lucide-react";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
@@ -24,9 +25,7 @@ export async function generateMetadata({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const params = await searchParams;
-  return Object.keys(params).some((key) => ["category", "page", "sort", "type", "q", "status"].includes(key))
-    ? { robots: { index: false, follow: true }, alternates: { canonical: "/products" } }
-    : {};
+  return publicListingIndexMetadata("/products", params);
 }
 
 async function getInitialProducts(category?: string, kindGroup?: "website" | "app" | "digital"): Promise<{
