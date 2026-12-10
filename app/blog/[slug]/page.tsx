@@ -88,7 +88,7 @@ export async function generateMetadata({
   const seoDescription = getArticleSeoDescription(article.slug, article.seoDescription, article.excerpt);
 
   return {
-    title: `${seoTitle} | مجله رواج`,
+    title: { absolute: `${seoTitle} | مجله رواج` },
     description: seoDescription,
     keywords: article.seoKeywords,
     alternates: { canonical: articleUrl },
@@ -117,7 +117,7 @@ export async function generateMetadata({
       description: seoDescription,
       images: [imagePath],
     },
-    robots: { index: true, follow: true },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large", "max-video-preview": -1 } },
   };
 }
 
@@ -173,7 +173,7 @@ export default async function BlogArticlePage({
         isPartOf: { "@id": `${SITE_URL}#website` },
         articleSection: article.category,
         keywords: article.seoKeywords.join(", "),
-        author: { "@type": "Organization", "@id": `${SITE_URL}#organization`, name: "رواج", url: `${SITE_URL}/about` },
+        author: { "@type": "Organization", "@id": `${SITE_URL}#organization`, name: "رواج", url: SITE_URL },
         publisher: { "@id": `${SITE_URL}#organization` },
       },
       {
