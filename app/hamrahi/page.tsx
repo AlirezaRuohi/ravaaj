@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { publicListingIndexMetadata } from "@/lib/seo/indexing-policy";
 import { Suspense } from "react";
 import { RouteLoading } from "@/components/navigation/RouteLoading";
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
@@ -11,6 +13,10 @@ const PAGE_URL = `${SITE_URL}/hamrahi`;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  return publicListingIndexMetadata("/hamrahi", await searchParams);
+}
 
 async function getInitialHamrahi(): Promise<{
   items: Invitation[];
