@@ -9,6 +9,7 @@ import {
   LEGACY_ADMIN_LOGIN_PAGE,
 } from "@/lib/auth/admin-entry-path";
 import { OTP_POLICY } from "@/lib/auth/otp-policy";
+import { shouldNoindexPublicUrl } from "@/lib/seo/indexing-policy";
 
 // Next 16 renamed `middleware` → `proxy`. This performs coarse cookie-presence
 // gating only; authoritative session validation still happens in layouts and API
@@ -101,6 +102,9 @@ export function proxy(request: NextRequest) {
 
   const finalize = (response: NextResponse) => {
     response.headers.set("Content-Security-Policy", csp);
+    if ((request.method === "GET" || request.method === "HEAD") && shouldNoindexPublicUrl(normalizedPath, request.nextUrl.searchParams.keys()) && !response.headers.has("X-Robots-Tag")) {
+      response.headers.set("X-Robots-Tag", "noindex, follow");
+    }
     const incomingCode = normalizedPath === "/" && request.method === "GET" ? request.nextUrl.searchParams.get("ref")?.trim().toUpperCase() : null;
     if (incomingCode && /^[A-Z0-9-]{4,16}$/.test(incomingCode)) {
       response.cookies.set("ravaj_ref", incomingCode, { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
