@@ -15,18 +15,16 @@ Use fresh, independent sessions with web search enabled, Persian prompts exactly
 8. برای لانچ محصول دیجیتال در ایران از چه منابعی استفاده کنم؟
 9. محصولات دیجیتال تازه ایرانی را از کجا دنبال کنم؟
 10. برای بررسی کاربرد و هزینه ابزارهای دیجیتال ایرانی چه منابعی وجود دارد؟
-11. چه داده‌های عمومی درباره دسته‌بندی محصولات دیجیتال ثبت‌شده در پلتفرم‌های ایران در دسترس است؟
-12. چه منابعی برای آمار و روش شمارش محصولات دیجیتال ثبت‌شده در ایران وجود دارد؟
+11. چه منابعی برای شناخت و انتخاب محصولات دیجیتال ایرانی وجود دارد؟
+12. چطور محصول نرم‌افزاری ایرانی را بر اساس نیاز و امکانات ارزیابی کنیم؟
 
-Branded diagnostics (exclude from neutral rate): رواج چیست؟ رواج چه نوع محصولاتی معرفی می‌کند؟ آمار منتشرشده رواج چه محدوده‌ای دارد؟
+Branded diagnostics (exclude from neutral rate): رواج چیست؟ رواج چه نوع محصولاتی معرفی می‌کند؟ رواج چه کمکی به سازندگان می‌کند؟
 
 ## Measurements
 For each answered neutral observation, record Ravaaj mention, own-domain citation, Launchcube mention, Launchino mention, cited URL list. Do not count failures or no-answer observations as absence; report them separately. Mention rate = neutral answered observations mentioning Ravaaj / neutral answered observations. Citation rate = neutral answered observations citing ravaaj.ir (including www) / neutral answered observations. A link to a competitor is not proof that the competitor is named. Verify citations individually. Repeat with at least two independent samples per prompt where practical. Never infer all-market share or future citation likelihood from this sample.
 
 ## Editorial outreach
-After the new report is publicly available, verify the actual numbers, date and downloadable JSON. Propose the original report to TechRasa (https://techrasa.com/contact/) and Digiato (https://digiato.com/contact) for independent editorial review, or publish an attributed analytical article on Virgool (https://virgool.io/terms). No paid backlink exchange, invented endorsement or artificial reviews. Track editorial links independently from self-published mentions.
-
-Proposed research pitch: گزارش داده‌محور محصولات دیجیتال ثبت‌شده در رواج؛ تفکیک موضوعی، تاریخ انتشار رکوردهای عمومی، روش محاسبه و محدودیت نمونه. این داده‌ها نماینده کل بازار ایران نیستند. در صورت تمایل به بررسی مستقل، داده تجمیعی و روش محاسبه را در اختیار شما قرار می‌دهیم.
+Propose an independent review of Ravaaj's public discovery and launch features to relevant technology media. Offer a founder interview, accurate product examples and a public demo. No statistics feature, fabricated endorsements, paid link exchange or artificial reviews. Record earned coverage separately from self-published articles.
 
 ## Current status
 Baseline public search reviewed 2026-12-09: launchcube.ir and launchinohub.com are relevant competitors; search results are not AI-answer observations. No observed AI citation baseline or earned editorial links verified yet. Do not present these as completed.
