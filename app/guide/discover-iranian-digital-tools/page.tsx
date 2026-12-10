@@ -516,7 +516,6 @@ export default async function DigitalProductDiscoveryGuidePage() {
                 <ul className="mt-3 space-y-2 text-sm font-black text-violet-700">
                   <li><Link href="/categories" className="underline underline-offset-4">مرور دسته‌بندی‌های محصولات</Link></li>
                   <li><Link href="/products" className="underline underline-offset-4">همه محصولات دیجیتال</Link></li>
-                  <li><Link href="/guide/digital-product-report" className="underline underline-offset-4">آمار محصولات و نیازهای عمومی ثبت‌شده در رواج</Link></li>
                   <li><Link href="/weekly-discovery" className="underline underline-offset-4">کشف هفتگی محصولات تازه</Link></li>
                   <li><Link href="/needs" className="underline underline-offset-4">دیدن یا ثبت نیازهای واقعی</Link></li>
                 </ul>
