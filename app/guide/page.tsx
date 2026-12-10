@@ -62,14 +62,6 @@ type GuideCard = {
 
 const guideCards: GuideCard[] = [
   {
-    title: "آمار محصولات دیجیتال و نیازهای رواج",
-    description: "داده‌های عمومی ثبت‌شده در رواج، به تفکیک موضوع و ماه انتشار، با روش محاسبه شفاف.",
-    icon: BarChart3,
-    href: "/guide/digital-product-report",
-    steps: "گزارش داده‌محور",
-    tone: "teal",
-  },
-  {
     title: "ثبت‌نام در رواج",
     description: "به‌راحتی در رواج ثبت‌نام کن و وارد دنیای محصول‌های تازه شو.",
     icon: UserPlus,
