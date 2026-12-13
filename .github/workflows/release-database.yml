@@ -6,7 +6,7 @@ on:
       release_ref:
         description: Commit or tag already approved for Production
         required: true
-        default: master
+        default: main
         type: string
       approval:
         description: Confirm the migration plan and backup were reviewed
@@ -50,9 +50,8 @@ jobs:
     needs: verify-application
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Manual fallback for controlled releases when the production-database
-    # environment has its own database credentials configured. The automatic
-    # path runs inside Vercel Production, where runtime DB credentials live.
+    # Manual controlled release: credentials are isolated in the protected
+    # production-database GitHub environment, never exposed to Vercel builds.
     environment: production-database
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
