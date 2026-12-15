@@ -41,9 +41,22 @@ const vercelBuild = read("scripts/vercel-build.mjs");
 expectText("scripts/vercel-build.mjs", /normalize-auth-effect-state\.mjs/, "auth normalization must run before lint");
 expectText("scripts/vercel-build.mjs", /quality:phase5/, "Phase 5 quality guard must run in Vercel build");
 expectText("scripts/vercel-build.mjs", /quality:phase6/, "Phase 6 release gate must run in Vercel build");
+// Historical CMS bootstrap commands are allowed only for an explicitly approved,
+// isolated Preview deployment. Keep these checks separate from the Production
+// release path so a guarded Preview migration is not misclassified as a Prod write.
+for (const token of [
+  "approved-ravaaj-isolated-20261107",
+  "approved-ravaaj-isolated-recovery-20261107",
+  "approved-ravaaj-isolated-seed-20261107",
+]) {
+  expectText("scripts/vercel-build.mjs", new RegExp(token), `isolated staging bootstrap token ${token} must remain explicit`);
+}
+expectText("scripts/vercel-build.mjs", /process\\.env\\.VERCEL_ENV !== "preview"/, "isolated staging bootstrap must reject Production");
+expectText("scripts/vercel-build.mjs", /process\\.env\\.VERCEL_GIT_COMMIT_REF !== "feat\\/blog-cms-phase6-release-gates"/, "isolated staging bootstrap must remain pinned to its dedicated Preview branch");
+expectText("scripts/vercel-build.mjs", /!process\\.env\\.DATABASE_URL[\\s\\S]*?!process\\.env\\.DIRECT_URL/, "isolated staging bootstrap must require both database URLs");
 expectAbsent(
   "scripts/vercel-build.mjs",
-  /reconcile-production-migrations\.mjs|database-doctor\.ts|rawag-plus:preflight:production|assert-production-database-provider\.mjs|"migrate",\s*"deploy"/,
+  /reconcile-production-migrations\.mjs|database-doctor\.ts|rawag-plus:preflight:production|assert-production-database-provider\.mjs/,
   "Vercel application builds must not mutate or release the production database",
 );
 expectText(
