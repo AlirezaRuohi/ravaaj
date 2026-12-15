@@ -47,8 +47,8 @@ test("Vercel builds stay read-only and Production database releases require expl
   const nextBuildIndex = buildScript.indexOf('run(executable("next"), ["build"])');
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
-  assert.match(buildScript, /const isProductionDeployment = process\\.env\\.VERCEL_ENV === "production"/);
-  assert.doesNotMatch(buildScript, /process\\.env\\.(?:DATABASE_URL|DIRECT_URL)\\s*=/);
+  assert.match(buildScript, /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/);
+  assert.doesNotMatch(buildScript, /process\.env\.(?:DATABASE_URL|DIRECT_URL)\\s*=/);
   assert.match(buildScript, /validate-production-env/);
   assert.ok(unitIndex >= 0, "unit gate must exist before the deploy artifact is built");
   assert.ok(phase6Index > unitIndex, "release gate must follow unit tests");
@@ -56,16 +56,16 @@ test("Vercel builds stay read-only and Production database releases require expl
 
   // Vercel builds must never mutate persistent Production data. Database changes
   // are performed only by the separately approved GitHub Actions release workflow.
-  assert.doesNotMatch(buildScript, /reconcile-production-migrations\\.mjs/);
-  assert.doesNotMatch(buildScript, /migrate", "deploy|database-doctor\\.ts|migrate", "status/);
+  assert.doesNotMatch(buildScript, /reconcile-production-migrations\.mjs/);
+  assert.doesNotMatch(buildScript, /migrate", "deploy|database-doctor\.ts|migrate", "status/);
   assert.doesNotMatch(buildScript, /migrate", "reset|db", "push|db:repair/);
 
   assert.match(releaseWorkflow, /workflow_dispatch:/);
   assert.match(releaseWorkflow, /reviewed-and-approved/);
   assert.match(releaseWorkflow, /environment: production-database/);
   assert.match(releaseWorkflow, /run: yarn db:release/);
-  assert.match(releaseWorkflow, /secrets\\.DATABASE_URL/);
-  assert.match(releaseWorkflow, /secrets\\.DIRECT_URL/);
+  assert.match(releaseWorkflow, /secrets\.DATABASE_URL/);
+  assert.match(releaseWorkflow, /secrets\.DIRECT_URL/);
   assert.doesNotMatch(releaseWorkflow, /migrate reset|db push|prisma db seed/i);
 
   assert.match(releaseScript, /prisma migrate deploy/);
