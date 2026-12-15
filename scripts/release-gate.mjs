@@ -51,9 +51,9 @@ for (const token of [
 ]) {
   expectText("scripts/vercel-build.mjs", new RegExp(token), `isolated staging bootstrap token ${token} must remain explicit`);
 }
-expectText("scripts/vercel-build.mjs", /process\\.env\\.VERCEL_ENV !== "preview"/, "isolated staging bootstrap must reject Production");
-expectText("scripts/vercel-build.mjs", /process\\.env\\.VERCEL_GIT_COMMIT_REF !== "feat\\/blog-cms-phase6-release-gates"/, "isolated staging bootstrap must remain pinned to its dedicated Preview branch");
-expectText("scripts/vercel-build.mjs", /!process\\.env\\.DATABASE_URL[\\s\\S]*?!process\\.env\\.DIRECT_URL/, "isolated staging bootstrap must require both database URLs");
+expectText("scripts/vercel-build.mjs", /process\.env\.VERCEL_ENV !== "preview"/, "isolated staging bootstrap must reject Production");
+expectText("scripts/vercel-build.mjs", /process\.env\.VERCEL_GIT_COMMIT_REF !== "feat\/blog-cms-phase6-release-gates"/, "isolated staging bootstrap must remain pinned to its dedicated Preview branch");
+expectText("scripts/vercel-build.mjs", /!process\.env\.DATABASE_URL[\s\S]*?!process\.env\.DIRECT_URL/, "isolated staging bootstrap must require both database URLs");
 expectAbsent(
   "scripts/vercel-build.mjs",
   /reconcile-production-migrations\.mjs|database-doctor\.ts|rawag-plus:preflight:production|assert-production-database-provider\.mjs/,
