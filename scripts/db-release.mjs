@@ -23,6 +23,9 @@ function run(command, args, label) {
 // Generate the client in this isolated job before any script imports PrismaClient.
 run(bin("prisma"), ["generate"], "Generate Prisma Client");
 
+// Refuse an unexpected production database provider before inspecting or changing migration history.
+run(process.execPath, ["scripts/assert-production-database-provider.mjs"], "Verify Production database provider");
+
 // Reconcile only the explicitly allow-listed legacy migration history before deploying.
 run(process.execPath, ["scripts/reconcile-production-migrations.mjs"], "Reconcile known migration history");
 
