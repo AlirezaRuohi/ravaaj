@@ -40,7 +40,7 @@ test("Vercel builds stay read-only and Production database releases require expl
   };
   const buildScript = readFileSync("scripts/vercel-build.mjs", "utf8");
   const releaseWorkflow = readFileSync(".github/workflows/release-database.yml", "utf8");
-  const releaseScript = packageJson.scripts?.["db:release"] ?? "";
+  const releaseScript = readFileSync("scripts/db-release.mjs", "utf8");
 
   const unitIndex = buildScript.indexOf('run(yarn, ["test:unit"])');
   const phase6Index = buildScript.indexOf('run(yarn, ["quality:phase6"])');
@@ -70,9 +70,16 @@ test("Vercel builds stay read-only and Production database releases require expl
   assert.match(releaseWorkflow, /secrets\.DIRECT_URL/);
   assert.doesNotMatch(releaseWorkflow, /migrate reset|db push|prisma db seed/i);
 
-  assert.match(releaseScript, /prisma migrate deploy/);
-  assert.match(releaseScript, /database-doctor/);
-  assert.doesNotMatch(releaseScript, /migrate reset|db push|seed/i);
+  assert.equal(packageJson.scripts?.["db:release"], "node scripts/db-release.mjs");
+  assert.match(releaseScript, /DATABASE_RELEASE_APPROVED === "true"/);
+  assert.match(releaseScript, /\["migrate", "deploy"\]/);
+  assert.match(releaseScript, /database-doctor\.ts/);
+  assert.match(releaseScript, /verify-public-data-api-lockdown/);
+  assert.match(releaseScript, /check-service-consultation-schema/);
+  assert.match(releaseScript, /repair-personal-workspace-provisioning/);
+  assert.match(releaseScript, /repair-legacy-card-transfer-billing-workspaces/);
+  assert.match(releaseScript, /\["migrate", "status"\]/);
+  assert.doesNotMatch(releaseScript, /migrate reset|db push|prisma db seed/i);
   assert.equal(packageJson.scripts?.release, "yarn db:release");
 });
 
