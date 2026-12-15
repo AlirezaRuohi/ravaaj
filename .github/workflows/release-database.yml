@@ -6,7 +6,7 @@ on:
       release_ref:
         description: Commit or tag already approved for Production
         required: true
-        default: main
+        default: master
         type: string
       approval:
         description: Confirm the migration plan and backup were reviewed
