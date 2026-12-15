@@ -48,16 +48,18 @@ test("Vercel builds stay read-only and Production database releases require expl
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
   assert.match(buildScript, /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/);
-  assert.doesNotMatch(buildScript, /process\.env\.(?:DATABASE_URL|DIRECT_URL)\\s*=/);
+  assert.doesNotMatch(buildScript, /process\.env\.(?:DATABASE_URL|DIRECT_URL)\s*=/);
   assert.match(buildScript, /validate-production-env/);
   assert.ok(unitIndex >= 0, "unit gate must exist before the deploy artifact is built");
   assert.ok(phase6Index > unitIndex, "release gate must follow unit tests");
   assert.ok(nextBuildIndex > phase6Index, "the deploy artifact must build after all quality gates");
 
-  // Vercel builds must never mutate persistent Production data. Database changes
-  // are performed only by the separately approved GitHub Actions release workflow.
-  assert.doesNotMatch(buildScript, /reconcile-production-migrations\.mjs/);
-  assert.doesNotMatch(buildScript, /migrate", "deploy|database-doctor\.ts|migrate", "status/);
+  // Vercel may run only the explicitly isolated Preview fixture flow. Production
+  // schema changes stay in the separately approved GitHub Actions release workflow.
+  assert.doesNotMatch(buildScript, /reconcile-production-migrations\.mjs|database-doctor\.ts/);
+  assert.doesNotMatch(buildScript, /if \(isProductionDeployment\) \{/);
+  assert.match(buildScript, /BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP/);
+  assert.match(buildScript, /VERCEL_ENV !== "preview"/);
   assert.doesNotMatch(buildScript, /migrate", "reset|db", "push|db:repair/);
 
   assert.match(releaseWorkflow, /workflow_dispatch:/);
