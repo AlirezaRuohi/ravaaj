@@ -52,7 +52,7 @@
     "load:smoke": "node scripts/load-smoke.mjs",
     "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6",
     "db:doctor": "prisma generate && tsx scripts/database-doctor.ts",
-    "db:release": "prisma generate && prisma migrate deploy && tsx scripts/database-doctor.ts && yarn admin:ensure",
+    "db:release": "node scripts/db-release.mjs",
     "media:worker": "tsx scripts/media-processing-worker.ts",
     "media:worker:once": "tsx scripts/media-processing-worker.ts --once",
     "test:database-contracts": "node --import tsx --test lib/db/*.test.ts lib/workspaces/*.test.ts",
