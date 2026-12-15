@@ -66,6 +66,7 @@ jobs:
       RAWAG_PLUS_GIFT_CAMPAIGN_START: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_START }}
       RAWAG_PLUS_GIFT_CAMPAIGN_END: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_END }}
       RAWAG_PLUS_GIFT_DAYS: ${{ vars.RAWAG_PLUS_GIFT_DAYS }}
+      DATABASE_RELEASE_APPROVED: ${{ inputs.approval == 'reviewed-and-approved' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
