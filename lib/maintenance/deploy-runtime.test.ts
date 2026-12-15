@@ -34,34 +34,39 @@ test("SMS.ir uses project defaults and only requires the API key secret", () => 
   }
 });
 
-test("Vercel Production migrations are gated and non-destructive", () => {
+test("Vercel builds stay read-only and Production database releases require explicit approval", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts?: Record<string, string>;
   };
   const buildScript = readFileSync("scripts/vercel-build.mjs", "utf8");
+  const releaseWorkflow = readFileSync(".github/workflows/release-database.yml", "utf8");
   const releaseScript = packageJson.scripts?.["db:release"] ?? "";
 
   const unitIndex = buildScript.indexOf('run(yarn, ["test:unit"])');
   const phase6Index = buildScript.indexOf('run(yarn, ["quality:phase6"])');
   const nextBuildIndex = buildScript.indexOf('run(executable("next"), ["build"])');
-  const reconcileIndex = buildScript.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
-  const migrateIndex = buildScript.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
-  const doctorIndex = buildScript.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
-  const statusIndex = buildScript.indexOf('run(executable("prisma"), ["migrate", "status"])');
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
-  assert.match(buildScript, /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/);
-  assert.doesNotMatch(buildScript, /process\.env\.(?:DATABASE_URL|DIRECT_URL)\s*=/);
+  assert.match(buildScript, /const isProductionDeployment = process\\.env\\.VERCEL_ENV === "production"/);
+  assert.doesNotMatch(buildScript, /process\\.env\\.(?:DATABASE_URL|DIRECT_URL)\\s*=/);
   assert.match(buildScript, /validate-production-env/);
-  assert.match(buildScript, /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/);
-  assert.ok(unitIndex >= 0, "unit gate must exist before production database changes");
+  assert.ok(unitIndex >= 0, "unit gate must exist before the deploy artifact is built");
   assert.ok(phase6Index > unitIndex, "release gate must follow unit tests");
-  assert.ok(nextBuildIndex > phase6Index, "the deploy artifact must build before any Production database mutation");
-  assert.ok(reconcileIndex > nextBuildIndex, "reviewed migration-history reconciliation must wait for a successful artifact build");
-  assert.ok(migrateIndex > reconcileIndex, "Production migration must run only after verified history reconciliation");
-  assert.ok(doctorIndex > migrateIndex, "database doctor must verify the migrated runtime contract");
-  assert.ok(statusIndex > doctorIndex, "Prisma migration status must be checked after the doctor");
+  assert.ok(nextBuildIndex > phase6Index, "the deploy artifact must build after all quality gates");
+
+  // Vercel builds must never mutate persistent Production data. Database changes
+  // are performed only by the separately approved GitHub Actions release workflow.
+  assert.doesNotMatch(buildScript, /reconcile-production-migrations\\.mjs/);
+  assert.doesNotMatch(buildScript, /migrate", "deploy|database-doctor\\.ts|migrate", "status/);
   assert.doesNotMatch(buildScript, /migrate", "reset|db", "push|db:repair/);
+
+  assert.match(releaseWorkflow, /workflow_dispatch:/);
+  assert.match(releaseWorkflow, /reviewed-and-approved/);
+  assert.match(releaseWorkflow, /environment: production-database/);
+  assert.match(releaseWorkflow, /run: yarn db:release/);
+  assert.match(releaseWorkflow, /secrets\\.DATABASE_URL/);
+  assert.match(releaseWorkflow, /secrets\\.DIRECT_URL/);
+  assert.doesNotMatch(releaseWorkflow, /migrate reset|db push|prisma db seed/i);
 
   assert.match(releaseScript, /prisma migrate deploy/);
   assert.match(releaseScript, /database-doctor/);
