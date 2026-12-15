@@ -20,6 +20,9 @@ function run(command, args, label) {
   if (result.status !== 0) throw new Error(`[db:release] ${label} failed with exit code ${result.status ?? "unknown"}`);
 }
 
+// Generate the client in this isolated job before any script imports PrismaClient.
+run(bin("prisma"), ["generate"], "Generate Prisma Client");
+
 // Reconcile only the explicitly allow-listed legacy migration history before deploying.
 run(process.execPath, ["scripts/reconcile-production-migrations.mjs"], "Reconcile known migration history");
 
