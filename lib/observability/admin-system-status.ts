@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { unstable_cache } from "next/cache";
+import { readDailyMaintenanceSchedule } from "@/lib/maintenance/schedule";
 import { prisma } from "@/lib/db/prisma";
 import {
   getSharedLiveSystemStatus,
@@ -41,6 +42,7 @@ export type AdminSystemStatus = {
   summary: string;
   checkedAt: string;
   responseTimeMs: number;
+  maintenanceSchedule?: { lastSuccessAt: string | null; lastAttemptAt: string | null; nextRunAt: string; missed: boolean } | null;
   services: AdminStatusService[];
   alerts: AdminOperationalAlert[];
   metrics: {
@@ -336,8 +338,26 @@ async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]
 }
 
 export async function getAdminSystemStatus(): Promise<AdminSystemStatus> {
-  const publicStatus = await getCachedAdminLiveSystemStatus();
-  const persistedAlerts = await readOperationalAlerts(new Date());
+  const now = new Date();
+  const [publicStatus, persistedAlerts, schedule] = await Promise.all([
+    getCachedAdminLiveSystemStatus(),
+    readOperationalAlerts(now),
+    readDailyMaintenanceSchedule(now).catch(() => null),
+  ]);
+  if (schedule?.missed) {
+    persistedAlerts.push({
+      id: "cron:daily-maintenance:missing-run",
+      kind: "cron",
+      severity: "critical",
+      serviceId: "jobs",
+      source: "daily-maintenance",
+      title: "کارهای روزانه در موعد اجرا نشده‌اند",
+      message: "انتشار زمان‌بندی‌شده، یادآوری لانچ و تجمیع آمار نیاز به بررسی دارند.",
+      occurredAt: schedule.dueAt.toISOString(),
+      count: 1,
+      details: { lastSuccessAt: schedule.lastSuccessAt?.toISOString() ?? null, nextRunAt: schedule.nextRunAt.toISOString() },
+    });
+  }
   const liveServiceAlerts: AdminOperationalAlert[] = publicStatus.services
     .filter((service) => service.status !== "operational")
     .map((service) => ({
@@ -383,6 +403,12 @@ export async function getAdminSystemStatus(): Promise<AdminSystemStatus> {
     summary: publicStatus.summary,
     checkedAt: publicStatus.checkedAt,
     responseTimeMs: publicStatus.responseTimeMs,
+    maintenanceSchedule: schedule && {
+      lastSuccessAt: schedule.lastSuccessAt?.toISOString() ?? null,
+      lastAttemptAt: schedule.lastAttemptAt?.toISOString() ?? null,
+      nextRunAt: schedule.nextRunAt.toISOString(),
+      missed: schedule.missed,
+    },
     services,
     alerts,
     metrics: {

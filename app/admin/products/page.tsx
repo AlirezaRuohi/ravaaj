@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ProductAdminClient } from "../_components/ProductAdminClient";
 import ProductAnalyticsAdminClient from "./_components/ProductAnalyticsAdminClient";
+import SearchGapReport from "./_components/SearchGapReport";
 import ProductSubmissionFunnelPanel from "./_components/ProductSubmissionFunnelPanel";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
@@ -16,6 +17,8 @@ export default async function Page() {
       {showAnalyticsList ? <ProductAnalyticsAdminClient /> : <ProductAdminClient mode="list" />}
       <Suspense fallback={null}>
         <ProductSubmissionFunnelPanel />
+      </Suspense>
+      <Suspense fallback={null}><SearchGapReport />
       </Suspense>
     </div>
   );

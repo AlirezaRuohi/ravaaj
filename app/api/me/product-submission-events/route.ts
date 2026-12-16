@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const input = await readBoundedJsonObject(request, 2048);
   if (!input.ok) return new Response(null, { status: input.status });
   const event = parseProductFormEvent(input.value);
-  if (!event) return new Response(null, { status: 400 });
+  if (!event || event.eventType === "entry_clicked") return new Response(null, { status: 400 });
   try {
     // Session-level deduplication belongs in the aggregate; these inputs have no content, identity, or IP.
     await prisma.analyticsEvent.create({ data: event, select: { id: true } });

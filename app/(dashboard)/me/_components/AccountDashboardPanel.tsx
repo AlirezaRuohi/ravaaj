@@ -5,6 +5,7 @@ import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { createPortal } from "react-dom";
 import {
@@ -22,6 +23,7 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
+  ClipboardList,
   Eye,
   EyeOff,
   Globe2,
@@ -96,6 +98,8 @@ type AccountPasswordState = {
 
 type AccountPasswordFeedback = { type: "error" | "success"; text: string } | null;
 
+const OnboardingPanel = dynamic(() => import("@/components/onboarding/OnboardingPanel").then((module) => module.OnboardingPanel));
+
 const ACCOUNT_SETTINGS_TABS: Array<{
   id: AccountSettingsTab;
   label: string;
@@ -103,6 +107,7 @@ const ACCOUNT_SETTINGS_TABS: Array<{
   icon: LucideIcon;
 }> = [
   { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی", icon: User },
+  { id: "supplementary", label: "فرم آشنایی", description: "هدف و زمینهٔ فعالیت", icon: ClipboardList },
   { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و نشست‌ها", icon: LockKeyhole },
   { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
 ];
@@ -2541,7 +2546,7 @@ export default function AccountDashboardPanel() {
         role="tablist"
         aria-label="بخش‌های تنظیمات حساب"
       >
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {ACCOUNT_SETTINGS_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeSettingsTab === tab.id;
@@ -2902,6 +2907,18 @@ export default function AccountDashboardPanel() {
             <StatusList items={trustItems} />
           </SectionShell>
           </div>
+        </section>
+      ) : null}
+
+      {activeSettingsTab === "supplementary" ? (
+        <section
+          id="account-settings-panel-supplementary"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-supplementary"
+          tabIndex={0}
+          className="min-w-0 outline-none"
+        >
+          <OnboardingPanel key={user?.id} mode="settings" />
         </section>
       ) : null}
 

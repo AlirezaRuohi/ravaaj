@@ -3,6 +3,8 @@ import { StableActionLabel } from "@/components/ui/StableActionLabel";
 // products Page
 import Link from "next/link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { recordSearchGap } from "@/lib/search/discovery-telemetry";
+import { normalizePublicSearchText } from "@/lib/search/normalization";
 import { readJsonResponse } from "@/lib/http/read-json-response";
 import { LIST_SEARCH_DELAY_MS, startListRequest } from "@/lib/http/list-request";
 import {
@@ -60,6 +62,8 @@ type ProductStatus =
   | "متوقف"
   | "نامشخص";
 type SortKey = "hot" | "newest" | "support";
+const productKindLabels = { website: "وب‌سایت", app: "اپلیکیشن", digital: "ابزار دیجیتال" } as const;
+type ProductKindFilter = keyof typeof productKindLabels;
 
 type Product = {
   id: number;
@@ -182,6 +186,7 @@ function statusDot(status: ProductStatus) {
 
 type ProductListClientProps = {
   initialCategory?: string;
+  initialKind?: ProductKindFilter;
   initialProducts?: ApiProduct[];
   initialTopProducts?: ApiProduct[];
   initialSponsoredProducts?: ApiProduct[];
@@ -192,6 +197,7 @@ type ProductListClientProps = {
 
 export default function ProductListClient({
   initialCategory,
+  initialKind,
   initialProducts = [],
   initialTopProducts = [],
   initialSponsoredProducts = [],
@@ -199,7 +205,9 @@ export default function ProductListClient({
   initialTotalPages = 1,
   initialDataLoaded = true,
 }: ProductListClientProps) {
-  const [activeType, setActiveType] = useState<ProductType>("همه");
+  const initialType = initialKind ? productKindLabels[initialKind] : "همه";
+  const [activeType, setActiveType] = useState<ProductType>(initialType);
+  const [resultsQuery, setResultsQuery] = useState("");
   const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("hot");
   const [search, setSearch] = useState("");
@@ -210,13 +218,21 @@ export default function ProductListClient({
   const [isLoadingProducts, setIsLoadingProducts] = useState(initialProducts.length === 0 && initialTotal > 0);
   const [productsLoadError, setProductsLoadError] = useState("");
   const hasRequestedRef = useRef(false);
+  const lastEmptySearch = useRef("");
+
+  useEffect(() => {
+    const category = initialCategory ?? (initialKind ? productKindLabels[initialKind] : undefined);
+    if (!initialDataLoaded || initialTotal !== 0 || !category || lastEmptySearch.current === category) return;
+    lastEmptySearch.current = category;
+    recordSearchGap(category, "directory", "category");
+  }, [initialCategory, initialDataLoaded, initialKind, initialTotal]);
 
   // محصولات فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
   useEffect(() => {
     if (
       initialDataLoaded && !hasRequestedRef.current &&
       currentPage === 1 &&
-      activeType === "همه" &&
+      activeType === initialType &&
       activeStatuses.length === 0 &&
       sort === "hot" &&
       search.trim() === ""
@@ -264,6 +280,12 @@ export default function ProductListClient({
       },
       onSuccess: (data) => {
         setProducts(Array.isArray(data.products) ? data.products.map(apiToProduct) : []);
+        const query = normalizePublicSearchText(search);
+        setResultsQuery(query);
+        if (query && data.pagination?.total === 0 && lastEmptySearch.current !== query) {
+          lastEmptySearch.current = query;
+          recordSearchGap(search.trim(), "directory");
+        }
         setTotalProducts(Number(data.pagination?.total ?? 0));
         const nextTotalPages = Math.max(1, Number(data.pagination?.totalPages ?? 1));
         setServerTotalPages(nextTotalPages);
@@ -275,7 +297,7 @@ export default function ProductListClient({
       },
       onSettled: () => setIsLoadingProducts(false),
     });
-  }, [activeStatuses, activeType, currentPage, initialCategory, initialDataLoaded, search, sort]);
+  }, [activeStatuses, activeType, currentPage, initialCategory, initialDataLoaded, initialType, search, sort]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -285,7 +307,7 @@ export default function ProductListClient({
   }, [activeType, activeStatuses]);
 
   const visibleProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizePublicSearchText(search);
 
     return products.filter((product) => {
         const typeMatches = activeType === "همه" || product.type === activeType;
@@ -295,14 +317,13 @@ export default function ProductListClient({
           (activeStatuses.includes("آماده استفاده") &&
             product.status === "فعال");
         const searchMatches =
-          q.length === 0 ||
-          product.name.toLowerCase().includes(q) ||
-          product.subtitle.toLowerCase().includes(q) ||
-          product.description.toLowerCase().includes(q) ||
-          product.category.toLowerCase().includes(q);
+          !q || resultsQuery === q ||
+          [product.name, product.subtitle, product.description, product.category].some(
+            (value) => normalizePublicSearchText(value, Infinity).includes(q),
+          );
         return typeMatches && statusMatches && searchMatches;
       });
-  }, [products, activeType, activeStatuses, search]);
+  }, [products, activeType, activeStatuses, resultsQuery, search]);
 
   useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);
@@ -349,22 +370,31 @@ export default function ProductListClient({
     );
   }, []);
 
+  const changeType = useCallback((value: ProductType) => {
+    setActiveType(value);
+    const url = new URL(window.location.href);
+    const kind = (Object.keys(productKindLabels) as ProductKindFilter[]).find((key) => productKindLabels[key] === value);
+    if (kind) url.searchParams.set("type", kind);
+    else url.searchParams.delete("type");
+    window.history.replaceState(null, "", url);
+  }, []);
+
   const clearFilters = useCallback(() => {
-    setActiveType("همه");
+    changeType("همه");
     setActiveStatuses([]);
     setSearch("");
     setSort("hot");
-  }, []);
+  }, [changeType]);
 
   const removeFilter = useCallback(
     (label: string) => {
       if (label === activeType) {
-        setActiveType("همه");
+        changeType("همه");
         return;
       }
       setActiveStatuses((current) => current.filter((item) => item !== label));
     },
-    [activeType],
+    [activeType, changeType],
   );
 
   return (
@@ -675,7 +705,7 @@ export default function ProductListClient({
             sort={sort}
             setSort={setSort}
             activeType={activeType}
-            setActiveType={setActiveType}
+            setActiveType={changeType}
             activeStatuses={activeStatuses}
             toggleStatus={toggleStatus}
             activeFilterLabels={activeFilterLabels}
@@ -690,11 +720,11 @@ export default function ProductListClient({
             </div>
           ) : null}
 
-          {isLoadingProducts ? (
+          {isLoadingProducts && !visibleProducts.length ? (
             <LoadingProductsState />
           ) : visibleProducts.length > 0 ? (
             <>
-              <section className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              <section aria-busy={isLoadingProducts} className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedProducts.map((product) => (
                   <ProductCard key={product.id} product={product} placement={search.trim() ? "search" : "products"} onRankingSignalChange={refreshTopProducts} />
                 ))}
@@ -951,6 +981,7 @@ function FiltersSection({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label="جستجوی محصولات"
               placeholder="جستجوی محصول، دسته‌بندی، سازنده..."
               className="h-11 w-full rounded-2xl border border-slate-200/90 bg-white pr-12 pl-4 text-xs font-extrabold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100/80 sm:h-12 sm:text-sm"
             />

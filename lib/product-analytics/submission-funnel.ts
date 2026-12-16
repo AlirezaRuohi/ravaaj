@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 const DAY_MS = 86_400_000;
 export const SUBMISSION_STAGE_LABELS = ["اطلاعات پایه", "جزئیات", "رسانه", "بازبینی و انتشار"] as const;
 export const SUBMISSION_EVENT_LABELS = {
+  entry_clicked: "کلیک روی معرفی محصول",
   form_started: "شروع فرم",
   draft_saved: "ذخیرهٔ پیش‌نویس",
   draft_resumed: "ادامهٔ پیش‌نویس",
@@ -55,7 +56,7 @@ export async function getProductSubmissionFunnel(asOf = new Date()) {
         AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')
         AND "createdAt" < (${asOf}::timestamptz AT TIME ZONE 'UTC')
         AND "eventType" IN (
-          'form_started','step_viewed','draft_resumed','draft_saved',
+          'entry_clicked','form_started','step_viewed','draft_resumed','draft_saved',
           'submit_attempted','validation_blocked','submitted'
         )
     ), draft_candidates AS (
@@ -73,6 +74,16 @@ export async function getProductSubmissionFunnel(asOf = new Date()) {
     FROM events
     WHERE "eventType" NOT IN ('step_viewed','validation_blocked')
     GROUP BY "eventType"
+    UNION ALL
+    SELECT 'entry', 'reached', count(DISTINCT form."sessionKey")
+    FROM events AS form
+    JOIN events AS entry ON entry."sessionKey" = form."sessionKey"
+    WHERE entry."eventType" = 'entry_clicked' AND form."eventType" = 'form_started'
+    UNION ALL
+    SELECT 'entry', 'submitted', count(DISTINCT form."sessionKey")
+    FROM events AS form
+    JOIN events AS entry ON entry."sessionKey" = form."sessionKey"
+    WHERE entry."eventType" = 'entry_clicked' AND form."eventType" = 'submitted'
     UNION ALL
     SELECT 'step', metadata->>'step', count(DISTINCT "sessionKey")
     FROM events WHERE "eventType" = 'step_viewed' AND metadata->>'step' IN ('0','1','2','3')
@@ -108,6 +119,7 @@ export async function getProductSubmissionFunnel(asOf = new Date()) {
 
   return {
     events, steps, blockers, matureDrafts, submittedInSevenDays,
+    entry: { clicked: count("event", "entry_clicked"), reached: count("entry", "reached"), submitted: count("entry", "submitted") },
     conversion: matureDrafts > 0 ? submittedInSevenDays / matureDrafts : null,
     hasSessionData: events.some((row) => row.count > 0) || steps.some((row) => row.count > 0) || blockers.length > 0,
   };

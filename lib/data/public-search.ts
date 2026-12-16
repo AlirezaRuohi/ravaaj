@@ -805,7 +805,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
   return candidates.map((row) => itemMap.get(`${row.kind}:${row.id}`)).filter((item): item is SearchableItem => Boolean(item));
 }
 
-async function loadPublicSearchPage(options: PublicSearchOptions = {}): Promise<PublicSearchPage> {
+export async function dbListPublicSearchResults(options: PublicSearchOptions = {}): Promise<Omit<PublicSearchPage, "totals">> {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const pageSize = Math.min(100, Math.max(10, Math.floor(options.pageSize ?? 60)));
   const wantedStart = (page - 1) * pageSize;
@@ -825,23 +825,20 @@ async function loadPublicSearchPage(options: PublicSearchOptions = {}): Promise<
     matching.push(...hydrated.filter((item) => matchesFilters(item, options)));
   }
 
-  // Type pills are query-aware. Advanced filters are intentionally applied
-  // after hydration, but the displayed search totals no longer show unrelated
-  // global content when a query is active.
-  const totals = await candidateTotals(options);
   return {
     items: matching.slice(wantedStart, wantedStart + pageSize),
     page,
     pageSize,
     hasMore: matching.length > wantedStart + pageSize || !exhausted,
-    totals,
   };
 }
 
-export async function dbListPublicSearchPage(options: PublicSearchOptions = {}) {
-  return loadPublicSearchPage(options);
+export async function dbListPublicSearchPage(options: PublicSearchOptions = {}): Promise<PublicSearchPage> {
+  const results = await dbListPublicSearchResults(options);
+  // Type pills count query candidates. Advanced result filters are applied after hydration.
+  return { ...results, totals: await candidateTotals(options) };
 }
 
 export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
-  return (await loadPublicSearchPage({ page: 1, pageSize: 100 })).items;
+  return (await dbListPublicSearchResults({ page: 1, pageSize: 100 })).items;
 }

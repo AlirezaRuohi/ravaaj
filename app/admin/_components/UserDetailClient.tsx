@@ -2,21 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, LayoutDashboard, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { Activity, Ban, CheckCircle2, CircleDollarSign, ClipboardList, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, LayoutDashboard, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { ActionHub } from "./ActionHub";
+import { UserOnboardingPanel } from "./UserOnboardingPanel";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
-type DetailTab = "overview" | "edit" | "security" | "activity";
+type DetailTab = "overview" | "edit" | "onboarding" | "security" | "activity";
 
 const DETAIL_TABS: Array<{ id: DetailTab; label: string; description: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "خلاصه پرونده", description: "وضعیت و عملیات اصلی", icon: LayoutDashboard },
   { id: "edit", label: "ویرایش اطلاعات", description: "مشخصات و وضعیت حساب", icon: Edit3 },
+  { id: "onboarding", label: "پاسخ‌های فرم آشنایی", description: "هدف، نقش و مسیر آشنایی", icon: ClipboardList },
   { id: "security", label: "امنیت و محدودیت‌ها", description: "رمز عبور و کنترل حساب", icon: ShieldAlert },
   { id: "activity", label: "فعالیت‌ها", description: "رکوردهای مرتبط کاربر", icon: Activity },
 ];
@@ -360,7 +362,7 @@ export function UserDetailClient({ id }: { id: string }) {
       <AdminToast message={message} onClose={() => setMessage(null)} />
 
       <nav aria-label="بخش‌های پرونده کاربر" className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {DETAIL_TABS.map((tab) => {
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
@@ -488,6 +490,7 @@ export function UserDetailClient({ id }: { id: string }) {
             </Card>
           ) : null}
 
+          {activeTab === "onboarding" ? <UserOnboardingPanel key={id} userId={id} formatDate={formatAdminPersianDateTime} /> : null}
           {activeTab === "overview" ? <RelatedSection title="محصولات این پروفایل" rows={activity.products} empty="محصولی برای این شخص ثبت نشده" hrefBase="/admin/products" /> : null}
           {activeTab === "activity" ? <>
             <RelatedSection title="محصولات این شخص" rows={activity.products} empty="محصولی ثبت نشده" hrefBase="/admin/products" />

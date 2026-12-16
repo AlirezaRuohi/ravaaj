@@ -58,3 +58,16 @@ test("public search pagination is finite and bounded", () => {
   assert.deepEqual(parsePublicSearchPagination(new URLSearchParams({ page: "-20", pageSize: "500" })), { page: 1, pageSize: 100 });
   assert.deepEqual(parsePublicSearchPagination(new URLSearchParams({ page: "3.9", pageSize: "24.8" })), { page: 3, pageSize: 24 });
 });
+
+test("Persian and Arabic keyboard variants produce the same search term", async () => {
+  const { normalizePublicSearchText } = await import("./normalization");
+  const { cleanSearchGapQuery, cleanSearchGapCategory } = await import("./discovery-telemetry");
+
+  assert.equal(normalizePublicSearchText("كوييز"), normalizePublicSearchText("کوییز"));
+  assert.equal(normalizePublicSearchText("نرم‌افزار ۱۲۳"), normalizePublicSearchText("نرم افزار 123"));
+  assert.equal(cleanSearchGapQuery("  كو‌یيز  "), "کو ییز");
+  assert.equal(cleanSearchGapQuery("نشانی name@example.test"), null);
+  assert.equal(cleanSearchGapQuery("تلفن ۰۹۱۲-۱۲۳-۴۵۶۷"), null);
+  assert.equal(cleanSearchGapCategory("هوش مصنوعی"), "هوش مصنوعی");
+  assert.equal(cleanSearchGapCategory("گونه دلخواه"), null);
+});

@@ -15,7 +15,7 @@ function digitToAscii(digit: string) {
  * normalize_search_text() function. It intentionally collapses half-spaces,
  * Arabic/Persian character variants, punctuation and repeated whitespace.
  */
-export function normalizePublicSearchText(value: unknown): string {
+export function normalizePublicSearchText(value: unknown, limit = MAX_PUBLIC_SEARCH_QUERY_LENGTH): string {
   return String(value ?? "")
     .normalize("NFKC")
     .toLowerCase()
@@ -31,7 +31,7 @@ export function normalizePublicSearchText(value: unknown): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH);
+    .slice(0, limit);
 }
 
 export function publicSearchTokens(value: unknown): string[] {
