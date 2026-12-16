@@ -1072,9 +1072,67 @@ model ContactMessage {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  statusEvents ContactMessageStatusEvent[]
+  notes        ContactMessageNote[]
+  replies      ContactMessageReply[]
+
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("contact_messages")
+}
+
+// Admin inbox: append-only status history for contact form messages.
+model ContactMessageStatusEvent {
+  id               String         @id @default(cuid())
+  messageId        String
+  message          ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fromStatus       String?
+  toStatus         String
+  note             String?
+  changedByAdminId String?
+  changedByEmail   String?
+  createdAt        DateTime       @default(now())
+
+  @@index([messageId, createdAt])
+  @@map("contact_message_status_events")
+}
+
+// Admin-only internal notes. Never exposed to the message sender.
+model ContactMessageNote {
+  id             String         @id @default(cuid())
+  messageId      String
+  message        ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  body           String
+  authorAdminId  String?
+  authorEmail    String?
+  createdAt      DateTime       @default(now())
+
+  @@index([messageId, createdAt])
+  @@map("contact_message_notes")
+}
+
+// Admin reply drafts. A draft never sends email by itself; sending is a
+// separate explicit admin action recorded with sentAt/lastError.
+model ContactMessageReply {
+  id               String         @id @default(cuid())
+  messageId        String
+  message          ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  subject          String
+  body             String
+  status           String         @default("draft")
+  attempts         Int            @default(0)
+  sentAt           DateTime?
+  lastError        String?
+  sendRequestId    String?        @unique
+  createdByAdminId String?
+  createdByEmail   String?
+  sentByAdminId    String?
+  sentByEmail      String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([messageId, createdAt])
+  @@map("contact_message_replies")
 }
 
 model EntityInteraction {

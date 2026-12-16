@@ -13,7 +13,7 @@ export type PermissionCheck = {
 
 type RoutePolicy = {
   title: string;
-  entity: keyof RavajTemplateDb | "serviceRequests" | "monitoring";
+  entity: keyof RavajTemplateDb | "serviceRequests" | "monitoring" | "inbox";
   read: string[];
   create?: string[];
   update?: string[];
@@ -26,13 +26,13 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   super_admin: ["*"],
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
-  admin: ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish", "monitoring.view", "monitoring.review"],
+  admin: ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "inbox.view", "inbox.manage", "inbox.reply", "services.manage", "complaints.manage", "reports.view", "audit.view", "articles.view", "articles.manage", "articles.publish", "monitoring.view", "monitoring.review"],
   "ادمین عملیات": ["system_status.view", "monitoring.view", "monitoring.view_ip", "monitoring.review", "queues.view", "audit.view", "reports.view"],
   "ادمین محتوا": ["queues.view", "view.analytics.products", "view.audience.products", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view", "articles.view", "articles.manage", "articles.publish"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
   "ادمین مالی": ["queues.view", "payments.*", "manual_payments.*", "manualPayments.*", "refunds.*", "settlements.*", "reconciliation.*", "ledger.*", "campaigns.view", "users.view", "organizations.view", "organizations.manage_payout", "reports.financial", "audit.view"],
   "ادمین احراز و اعتماد": ["queues.view", "monitoring.view", "monitoring.review", "organizations.*", "evidence.*", "trust.*", "risk.*", "risks.*", "comments.view", "complaints.view", "users.view", "audit.view"],
-  "ادمین پشتیبانی": ["queues.view", "tickets.*", "tickets.manage", "services.manage", "complaints.*", "comments.view", "comments.hide", "comments.redact", "comments.remove", "users.view", "organizations.view", "users.assisted_action", "communications.send_single", "messages.view_sensitive"],
+  "ادمین پشتیبانی": ["queues.view", "tickets.*", "tickets.manage", "inbox.view", "inbox.manage", "inbox.reply", "services.manage", "complaints.*", "comments.view", "comments.hide", "comments.redact", "comments.remove", "users.view", "organizations.view", "users.assisted_action", "communications.send_single", "messages.view_sensitive"],
   "ادمین رشد و لانچ": ["growth.*", "banners.*", "promotions.*", "communications.*", "today.*", "badges.view", "tags.*", "reports.view", "articles.view", "articles.manage"],
   "تحلیل‌گر": ["reports.view", "view.analytics.products", "view.audience.products", "products.view", "needs.view", "ideas.view", "campaigns.view", "users.view", "organizations.view"],
   "ممیز/Auditor": ["audit.*", "audit.view", "audit.view_sensitive", "sensitive_logs.view", "reports.view"],
@@ -60,6 +60,9 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   messages: { title: "پیام‌ها", entity: "messageThreads", read: ["messages.view_sensitive"], update: ["messages.redact", "messages.lock_thread"] },
   services: { title: "خدمات", entity: "serviceRequests", read: ["services.view", "services.manage"], create: ["services.manage"], update: ["services.manage"], manage: ["services.manage"] },
   tickets: { title: "تیکت‌ها", entity: "tickets", read: ["tickets.manage"], create: ["tickets.manage"], update: ["tickets.manage"], delete: ["tickets.manage"] },
+  // Admin inbox for public contact-form messages. Read-only for most roles;
+  // status changes, notes, drafts and email sends require inbox.manage/reply.
+  inbox: { title: "صندوق پیام‌ها", entity: "inbox", read: ["inbox.view", "tickets.manage"], create: ["inbox.manage"], update: ["inbox.manage"], delete: [] },
   complaints: { title: "شکایت‌ها", entity: "complaints", read: ["complaints.view", "complaints.manage"], update: ["complaints.manage", "complaints.decide"], delete: ["complaints.decide"] },
   evidence: { title: "Evidence Vault", entity: "evidenceVault", read: ["evidence.view"], create: ["evidence.upload"], update: ["evidence.upload"], delete: ["evidence.upload"] },
   risks: { title: "Trust & Safety", entity: "riskFlags", read: ["risk.manage", "trust.flag", "trust_badges.manage"], create: ["risk.manage", "trust.flag"], update: ["risk.manage", "trust.flag"], delete: ["risk.manage"] },
