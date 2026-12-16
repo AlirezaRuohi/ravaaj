@@ -41,20 +41,23 @@ const vercelBuild = read("scripts/vercel-build.mjs");
 expectText("scripts/vercel-build.mjs", /normalize-auth-effect-state\.mjs/, "auth normalization must run before lint");
 expectText("scripts/vercel-build.mjs", /quality:phase5/, "Phase 5 quality guard must run in Vercel build");
 expectText("scripts/vercel-build.mjs", /quality:phase6/, "Phase 6 release gate must run in Vercel build");
-expectText(
+// Historical CMS bootstrap commands are allowed only for an explicitly approved,
+// isolated Preview deployment. Keep these checks separate from the Production
+// release path so a guarded Preview migration is not misclassified as a Prod write.
+for (const token of [
+  "approved-ravaaj-isolated-20261107",
+  "approved-ravaaj-isolated-recovery-20261107",
+  "approved-ravaaj-isolated-seed-20261107",
+]) {
+  expectText("scripts/vercel-build.mjs", new RegExp(token), `isolated staging bootstrap token ${token} must remain explicit`);
+}
+expectText("scripts/vercel-build.mjs", /process\.env\.VERCEL_ENV !== "preview"/, "isolated staging bootstrap must reject Production");
+expectText("scripts/vercel-build.mjs", /process\.env\.VERCEL_GIT_COMMIT_REF !== "feat\/blog-cms-phase6-release-gates"/, "isolated staging bootstrap must remain pinned to its dedicated Preview branch");
+expectText("scripts/vercel-build.mjs", /!process\.env\.DATABASE_URL[\s\S]*?!process\.env\.DIRECT_URL/, "isolated staging bootstrap must require both database URLs");
+expectAbsent(
   "scripts/vercel-build.mjs",
-  /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/,
-  "database migration must be restricted to Vercel Production",
-);
-expectText(
-  "scripts/vercel-build.mjs",
-  /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?rawag-plus:preflight:production[\s\S]*?\}/,
-  "Production migration must reconcile reviewed history drift, deploy, verify the runtime contract, verify migration status, then run the Rawag Plus production preflight",
-);
-expectText(
-  "scripts/vercel-build.mjs",
-  /assert-production-database-provider\.mjs[\s\S]*?reconcile-production-migrations\.mjs/,
-  "Production database provider must be checked before migration reconciliation",
+  /reconcile-production-migrations\.mjs|database-doctor\.ts|rawag-plus:preflight:production|assert-production-database-provider\.mjs/,
+  "Vercel application builds must not mutate or release the production database",
 );
 expectText(
   "scripts/assert-production-database-provider.mjs",
@@ -86,51 +89,45 @@ expectAbsent(
   "reconciler must never edit Prisma migration history with raw SQL",
 );
 
-const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
-const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
-const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
-const providerGuardIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/assert-production-database-provider.mjs"])');
-const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
-const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
-const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
-const migrationStatusBuildIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "status"])');
-const rawagPlusPreflightIndex = vercelBuild.indexOf('run(yarn, ["rawag-plus:preflight:production"])');
-if (unitIndex < 0) failures.push("scripts/vercel-build.mjs: unit tests must run before Production migration");
-if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
-  failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production release");
+const dbRelease = read("scripts/db-release.mjs");
+const releaseApprovalIndex = dbRelease.indexOf('DATABASE_RELEASE_APPROVED === "true"');
+const releaseProviderGuardIndex = dbRelease.indexOf('scripts/assert-production-database-provider.mjs');
+const releaseReconcileIndex = dbRelease.indexOf('scripts/reconcile-production-migrations.mjs');
+const releaseMigrateIndex = dbRelease.indexOf('"migrate", "deploy"');
+const releaseDoctorIndex = dbRelease.indexOf('scripts/database-doctor.ts');
+const releaseStatusIndex = dbRelease.indexOf('"migrate", "status"');
+const releaseAdminIndex = dbRelease.indexOf('"admin:ensure"');
+if (releaseApprovalIndex < 0) failures.push("scripts/db-release.mjs: production database release must require explicit approval");
+if (releaseProviderGuardIndex < 0 || (releaseReconcileIndex >= 0 && releaseProviderGuardIndex >= releaseReconcileIndex)) {
+  failures.push("scripts/db-release.mjs: Production database provider must be checked before migration reconciliation");
 }
-if (nextBuildIndex < 0 || (phase6Index >= 0 && nextBuildIndex <= phase6Index)) {
-  failures.push("scripts/vercel-build.mjs: Next artifact must build successfully before any Production database mutation");
+if (releaseReconcileIndex < 0 || (releaseMigrateIndex >= 0 && releaseReconcileIndex >= releaseMigrateIndex)) {
+  failures.push("scripts/db-release.mjs: migration-history reconciliation must run before Prisma migration deployment");
 }
-if (providerGuardIndex < 0 || (nextBuildIndex >= 0 && providerGuardIndex <= nextBuildIndex)) {
-  failures.push("scripts/vercel-build.mjs: Production database provider guard must run only after the application artifact is proven");
+if (releaseMigrateIndex < 0 || (releaseDoctorIndex >= 0 && releaseMigrateIndex >= releaseDoctorIndex)) {
+  failures.push("scripts/db-release.mjs: database doctor must run after migration deployment");
 }
-if (reconcileIndex < 0 || (providerGuardIndex >= 0 && reconcileIndex <= providerGuardIndex)) {
-  failures.push("scripts/vercel-build.mjs: migration-history reconciliation must run after the Production database provider guard");
+if (releaseDoctorIndex < 0 || (releaseStatusIndex >= 0 && releaseDoctorIndex >= releaseStatusIndex)) {
+  failures.push("scripts/db-release.mjs: migration status must be checked after database doctor");
 }
-if (migrateIndex < 0 || (reconcileIndex >= 0 && migrateIndex <= reconcileIndex)) {
-  failures.push("scripts/vercel-build.mjs: Production migration must run only after migration-history reconciliation");
-}
-if (doctorIndex < 0 || (migrateIndex >= 0 && doctorIndex <= migrateIndex)) {
-  failures.push("scripts/vercel-build.mjs: database doctor must run immediately after migration deployment");
-}
-if (migrationStatusBuildIndex < 0 || (doctorIndex >= 0 && migrationStatusBuildIndex <= doctorIndex)) {
-  failures.push("scripts/vercel-build.mjs: Prisma migration status must be checked after database doctor");
-}
-if (rawagPlusPreflightIndex < 0 || (migrationStatusBuildIndex >= 0 && rawagPlusPreflightIndex <= migrationStatusBuildIndex)) {
-  failures.push("scripts/vercel-build.mjs: Rawag Plus production preflight must run after Prisma migration status");
+if (releaseStatusIndex < 0 || (releaseAdminIndex >= 0 && releaseStatusIndex >= releaseAdminIndex)) {
+  failures.push("scripts/db-release.mjs: admin provisioning must remain after successful migration verification");
 }
 
 const databaseReleaseWorkflow = read(".github/workflows/release-database.yml");
+const verifyBuildIndex = databaseReleaseWorkflow.indexOf("yarn ci:quality");
 const deployMigrationIndex = databaseReleaseWorkflow.indexOf("yarn db:release");
+const plusPreflightIndex = databaseReleaseWorkflow.indexOf("yarn rawag-plus:preflight:production");
 const migrationStatusIndex = databaseReleaseWorkflow.indexOf("yarn prisma migrate status");
-if (deployMigrationIndex < 0) {
-  failures.push(".github/workflows/release-database.yml: production migrations must run through yarn db:release");
+if (deployMigrationIndex < 0) failures.push(".github/workflows/release-database.yml: production migrations must run through yarn db:release");
+if (verifyBuildIndex < 0 || (deployMigrationIndex >= 0 && verifyBuildIndex >= deployMigrationIndex)) {
+  failures.push(".github/workflows/release-database.yml: application quality and build must pass before database release");
 }
-if (migrationStatusIndex < 0) {
-  failures.push(".github/workflows/release-database.yml: migration status must be verified after deploy");
-} else if (deployMigrationIndex >= 0 && migrationStatusIndex < deployMigrationIndex) {
-  failures.push(".github/workflows/release-database.yml: prisma migrate status must not block pending migrations before db:release");
+if (plusPreflightIndex < 0 || (deployMigrationIndex >= 0 && plusPreflightIndex <= deployMigrationIndex)) {
+  failures.push(".github/workflows/release-database.yml: Rawag Plus production preflight must run after approved database release");
+}
+if (migrationStatusIndex < 0 || (plusPreflightIndex >= 0 && migrationStatusIndex <= plusPreflightIndex)) {
+  failures.push(".github/workflows/release-database.yml: final migration status must be verified after Rawag Plus preflight");
 }
 
 expectText("app/api/campaign-settlements/[id]/process/route.ts", /hasPermission\([^\n]+settlements\.pay/, "settlement processing must require settlements.pay");

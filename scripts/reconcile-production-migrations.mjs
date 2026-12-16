@@ -335,7 +335,7 @@ async function resolveApplied(name) {
 }
 
 async function main() {
-  if (process.env.VERCEL_ENV !== "production") {
+  if (process.env.VERCEL_ENV !== "production" && process.env.DATABASE_RELEASE_APPROVED !== "true") {
     console.log("Production migration reconciliation skipped outside Vercel Production.");
     return;
   }
