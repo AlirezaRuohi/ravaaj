@@ -1305,6 +1305,307 @@
           }
         }
       }
+    },
+    "/api/admin/inbox": {
+      "get": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "فهرست پیام‌های فرم تماس",
+        "description": "جست‌وجو، فیلتر وضعیت و بازه تاریخ، مرتب‌سازی و صفحه‌بندی پیام‌های فرم تماس. دسترسی صندوق پیام‌ها الزامی است.",
+        "operationId": "adminListContactInboxMessages",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        }
+      }
+    },
+    "/api/admin/inbox/summary": {
+      "get": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "شمارش پیام‌های جدید",
+        "description": "تعداد پیام‌های خوانده‌نشده برای نشان سایدبار پنل مدیریت.",
+        "operationId": "adminGetContactInboxSummary",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        }
+      }
+    },
+    "/api/admin/inbox/{id}": {
+      "get": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "جزئیات پیام فرم تماس",
+        "description": "متن کامل پیام، تاریخچه وضعیت، یادداشت‌های داخلی و پاسخ‌ها.",
+        "operationId": "adminGetContactInboxMessage",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "تغییر وضعیت پیام",
+        "description": "تغییر وضعیت پیام همراه با ثبت رویداد و یادداشت اختیاری. مجوز مدیریت صندوق پیام‌ها الزامی است.",
+        "operationId": "adminUpdateContactInboxMessageStatus",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/inbox/{id}/notes": {
+      "post": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "ثبت یادداشت داخلی",
+        "description": "یادداشت داخلی مدیر که برای کاربر قابل مشاهده نیست.",
+        "operationId": "adminCreateContactInboxNote",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/inbox/{id}/replies": {
+      "post": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "ذخیره پیش‌نویس پاسخ",
+        "description": "ذخیره یا به‌روزرسانی پیش‌نویس پاسخ. هیچ ایمیلی در این مرحله ارسال نمی‌شود.",
+        "operationId": "adminSaveContactInboxReplyDraft",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/inbox/{id}/replies/{replyId}/send": {
+      "post": {
+        "tags": [
+          "صندوق پیام‌ها"
+        ],
+        "summary": "ارسال پاسخ با تأیید مدیر",
+        "description": "ارسال ایمیل پاسخ فقط با تأیید صریح مدیر و شناسه یکتای درخواست. نتیجه ارسال ثبت می‌شود.",
+        "operationId": "adminSendContactInboxReply",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "یافت نشد"
+          },
+          "429": {
+            "description": "درخواست بیش از حد مجاز"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "replyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   }
 }
