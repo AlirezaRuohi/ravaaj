@@ -1,3 +1,5 @@
+import { getProductCategoryDiscoveryKinds } from "@/lib/product-categories";
+import { normalizePublicSearchText } from "@/lib/search/normalization";
 import type { SubmissionReceipt } from "@/lib/http/submission-idempotency";
 import { discussionLikeInfo } from "@/lib/data/discussion-likes";
 import { DISCUSSION_PAGE_SIZE, discussionContentSelect, discussionPageSelect, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
@@ -378,19 +380,17 @@ function productListSqlConditions(options: ProductListOptions) {
          (${Prisma.join(DIGITAL_PRODUCT_CATEGORIES.map((value) => value.replace(/\u200c/g, " ").toLowerCase()))})
     )`,
   ];
-  const query = options.query?.trim();
+  const query = normalizePublicSearchText(options.query);
   if (query) {
-    const contains = `%${query}%`;
-    conditions.push(Prisma.sql`(
-      p.title ILIKE ${contains}
-      OR p.slug ILIKE ${contains}
-      OR COALESCE(p.tagline, '') ILIKE ${contains}
-      OR COALESCE(p.description, '') ILIKE ${contains}
-      OR COALESCE(p.category, '') ILIKE ${contains}
-    )`);
+    conditions.push(Prisma.sql`p.search_text_normalized LIKE ${`%${query}%`}`);
   }
   if (options.category?.trim()) {
-    conditions.push(Prisma.sql`LOWER(COALESCE(p.category, '')) = LOWER(${options.category.trim()})`);
+    const category = options.category.trim();
+    const directMatch = Prisma.sql`LOWER(COALESCE(p.category, '')) = LOWER(${category})`;
+    const kinds = getProductCategoryDiscoveryKinds(category);
+    conditions.push(kinds
+      ? Prisma.sql`(${directMatch} OR LOWER(TRIM(COALESCE(p.kind, ''))) IN (${Prisma.join([...kinds])}))`
+      : directMatch);
   }
   if (options.ownerWorkspaceId?.trim()) {
     conditions.push(Prisma.sql`p."ownerWorkspaceId" = ${options.ownerWorkspaceId.trim()}`);
@@ -483,6 +483,13 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
       ],
     });
   }
+  if (category) {
+    const directMatch = { category: { equals: category, mode: "insensitive" as const } };
+    const kinds = getProductCategoryDiscoveryKinds(category);
+    and.push(kinds ? {
+      OR: [directMatch, { kind: { in: [...kinds], mode: "insensitive" } }],
+    } : directMatch);
+  }
   if (options.kindGroup) {
     and.push({
       OR: [
@@ -499,7 +506,6 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
   }
   return {
     status: { in: PUBLIC_REVIEW_STATUSES },
-    ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
     ...(options.ownerWorkspaceId?.trim() ? { ownerWorkspaceId: options.ownerWorkspaceId.trim() } : {}),
     AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER, ...and],
   };
@@ -534,6 +540,16 @@ const publicProductListSelect = {
 } satisfies Prisma.ProductSelect;
 
 async function loadPublicProductCount(options: ProductListOptions = {}) {
+  if (normalizePublicSearchText(options.query)) {
+    try {
+      const [row] = await prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+        SELECT count(*) AS total FROM products p WHERE ${productListSqlConditions(options)}
+      `);
+      return Number(row?.total ?? 0);
+    } catch (error) {
+      console.error("[products:count] normalized search failed; using public Prisma fallback", error);
+    }
+  }
   return prisma.product.count({ where: publicProductWhere(options) });
 }
 

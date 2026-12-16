@@ -1,5 +1,50 @@
 {
   "paths": {
+    "/api/admin/users/{id}/onboarding": {
+      "get": {
+        "tags": [
+          "کاربران"
+        ],
+        "summary": "پاسخ‌های فرم آشنایی کاربر",
+        "description": "پاسخ‌های نهایی فرم آشنایی در پروندهٔ کاربر. دسترسی مشاهدهٔ کاربران الزامی است.",
+        "operationId": "adminGetUserOnboardingAnswers",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "وضعیت فرم و پاسخ‌های ثبت‌شده"
+          },
+          "400": {
+            "description": "شناسه نامعتبر"
+          },
+          "401": {
+            "description": "نیازمند ورود به پنل"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          },
+          "404": {
+            "description": "کاربر پیدا نشد"
+          },
+          "503": {
+            "description": "عدم دسترسی موقت"
+          }
+        }
+      }
+    },
     "/api/admin/referral-links": {
       "get": {
         "tags": [

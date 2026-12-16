@@ -70,7 +70,7 @@ import {
 } from "@/components/creator/product-form-field-styles";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { commitProductMutation, ProductMutationRequestError, type ProductMutationAttempt, type ProductMutationJournal } from "@/lib/products/mutation-client";
-import { sendProductFormEvent } from "@/lib/products/submission-funnel";
+import { sendProductFormEvent, takeProductSubmissionEntry } from "@/lib/products/submission-funnel";
 import {
   isSafeProductExternalUrl,
   normalizeProductViewingUrl,
@@ -2854,7 +2854,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   useEffect(() => {
     if (submitted) return;
     if (funnelMode === "edit") return;
-    const session = funnelSession.current ??= crypto.randomUUID();
+    const session = funnelSession.current ??= (funnelMode === "create" ? takeProductSubmissionEntry() : undefined) ?? crypto.randomUUID();
     if (!eventDedupe.current.has("start")) {
       eventDedupe.current.add("start");
       sendProductFormEvent(session, funnelMode === "create" ? "form_started" : "draft_resumed", funnelMode);
@@ -2867,7 +2867,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
   function track(event: "draft_saved" | "submit_attempted" | "validation_blocked" | "submitted", fields: string[] = [], eventStep = step) {
     if (funnelMode === "edit") return;
-    const session = funnelSession.current ??= crypto.randomUUID();
+    const session = funnelSession.current ??= (funnelMode === "create" ? takeProductSubmissionEntry() : undefined) ?? crypto.randomUUID();
     sendProductFormEvent(session, event, funnelMode, eventStep, fields);
   }
 

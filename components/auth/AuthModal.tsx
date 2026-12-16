@@ -126,7 +126,10 @@ export default function AuthModal({
   const [devCode, setDevCode] = useState<string>("");
   const [requestId, setRequestId] = useState<string>();
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"request-code" | "verify-code" | "password" | null>(null);
+  const loading = pendingAction !== null;
+  const requestingCode = pendingAction === "request-code";
+  const verifyingCode = pendingAction === "verify-code";
   const [error, setError] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -181,7 +184,7 @@ export default function AuthModal({
       autoVerifyInFlightRef.current = false;
       setOtp(Array(OTP_LENGTH).fill(""));
       setDevCode("");
-      setLoading(false);
+      setPendingAction(null);
       setError("");
       setPassword("");
       setShowPassword(false);
@@ -244,7 +247,8 @@ export default function AuthModal({
   if (!mounted || !shouldRender) return null;
 
   async function requestOtp() {
-    if (lockedFor > 0 || requestOtpInFlightRef.current) return;
+    if (lockedFor > 0 || requestOtpInFlightRef.current || autoVerifyInFlightRef.current ||
+        (step === "otp" && secondsLeft > 0)) return;
 
     if (mode === "email") {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
@@ -257,7 +261,7 @@ export default function AuthModal({
     }
 
     requestOtpInFlightRef.current = true;
-    setLoading(true);
+    setPendingAction("request-code");
     setError("");
 
     try {
@@ -307,12 +311,12 @@ export default function AuthModal({
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
       requestOtpInFlightRef.current = false;
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
   async function verifyOtp(valueOverride?: string, automatic = false) {
-    if (lockedFor > 0 || autoVerifyInFlightRef.current) return;
+    if (lockedFor > 0 || autoVerifyInFlightRef.current || requestOtpInFlightRef.current) return;
     const value = valueOverride ?? otpValue;
 
     if (value.length !== OTP_LENGTH) {
@@ -326,7 +330,7 @@ export default function AuthModal({
     }
 
     autoVerifyInFlightRef.current = true;
-    setLoading(true);
+    setPendingAction("verify-code");
     setError("");
 
     try {
@@ -380,7 +384,7 @@ export default function AuthModal({
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
       autoVerifyInFlightRef.current = false;
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
@@ -398,7 +402,7 @@ export default function AuthModal({
       return;
     }
 
-    setLoading(true);
+    setPendingAction("password");
     setError("");
     try {
       const response = await fetch("/api/auth/password-login", {
@@ -418,7 +422,7 @@ export default function AuthModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "ورود با رمز عبور ناموفق بود.");
     } finally {
-      setLoading(false);
+      setPendingAction(null);
     }
   }
 
@@ -774,7 +778,8 @@ export default function AuthModal({
                         setStep("phone");
                         setError("");
                       }}
-                      className="ravaj-back-link"
+                      disabled={loading}
+                      className="ravaj-back-link disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                     </button>
@@ -782,10 +787,11 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={requestOtp}
+                      aria-busy={requestingCode}
                       disabled={secondsLeft > 0 || loading || lockedFor > 0}
                       className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent text-[12px] font-black text-violet-700 transition-colors duration-300 hover:text-violet-900 disabled:cursor-not-allowed disabled:text-slate-400"
                     >
-                      <RotateCcw className="h-4 w-4" />
+                      <RotateCcw className={`h-4 w-4 ${requestingCode ? "motion-safe:animate-spin" : ""}`} />
                       <span>
                         {secondsLeft > 0
                           ? `ارسال دوباره تا ${formatSeconds(secondsLeft)}`
@@ -798,10 +804,11 @@ export default function AuthModal({
                     type="button"
                     dir="ltr"
                     onClick={() => void verifyOtp()}
+                    aria-busy={verifyingCode}
                     disabled={!canVerifyOtp}
                     className="mt-5 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-4 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
                   >
-                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+                    {verifyingCode ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
                     <span dir="rtl">تایید و ادامه</span>
                   </button>
                 </div>

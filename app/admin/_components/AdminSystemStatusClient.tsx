@@ -870,6 +870,20 @@ export function AdminSystemStatusClient({ initialData }: { initialData: AdminSys
         </div>
       </Card>
 
+      {data.maintenanceSchedule && (
+        <Card className="space-y-3 p-4 shadow-none">
+          <h2 className="text-sm font-black text-slate-950">اجرای روزانه</h2>
+          {data.maintenanceSchedule.missed && (
+            <p role="status" className="text-sm font-bold text-rose-700">اجرای موفق در موعد ثبت نشده است.</p>
+          )}
+          <dl className="grid gap-3 text-xs sm:grid-cols-3">
+            <div><dt className="text-slate-500">آخرین اجرای موفق</dt><dd className="mt-1 font-bold">{data.maintenanceSchedule.lastSuccessAt ? formatDate(data.maintenanceSchedule.lastSuccessAt) : "ثبت نشده"}</dd></div>
+            <div><dt className="text-slate-500">آخرین تلاش</dt><dd className="mt-1 font-bold">{data.maintenanceSchedule.lastAttemptAt ? formatDate(data.maintenanceSchedule.lastAttemptAt) : "ثبت نشده"}</dd></div>
+            <div><dt className="text-slate-500">موعد اجرای بعدی</dt><dd className="mt-1 font-bold">{formatDate(data.maintenanceSchedule.nextRunAt)}</dd></div>
+          </dl>
+        </Card>
+      )}
+
       {grouped.length ? (
         <section className="space-y-3" aria-label="منابع سیستم به تفکیک دسته">
           {grouped.map(({ group, services, alerts }) => (

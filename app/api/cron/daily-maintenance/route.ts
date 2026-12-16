@@ -1,49 +1,38 @@
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
-import { runDailyMaintenance } from "@/lib/maintenance/daily-maintenance";
-import { recordCronRun, reportOperationalError } from "@/lib/observability/operations";
+import { runRecordedDailyMaintenance } from "@/lib/maintenance/run-recorded";
+import { readDailyMaintenanceSchedule } from "@/lib/maintenance/schedule";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
-  return withPublicDiscoveryMutation(async () => {
+  const authorization = request.headers.get("authorization");
+  const runnerToken = process.env.RAVAAJ_RAILWAY_MAINTENANCE_TOKEN;
+  const scheduled = Boolean(runnerToken && authorization === `Bearer ${runnerToken}`);
   const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!scheduled && (!secret || authorization !== `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const startedAt = new Date();
   try {
-    const result = await runDailyMaintenance();
-    const finishedAt = new Date();
-    await recordCronRun({
-      job: "daily-maintenance",
-      ok: result.ok,
-      startedAt,
-      finishedAt,
-      result: result as unknown as Record<string, unknown>,
-    }).catch((error) =>
-      reportOperationalError("cron:daily-maintenance:record", error),
-    );
-    return NextResponse.json(result, {
-      status: result.status === "already-running" ? 202 : 200,
-    });
-  } catch (error) {
-    const finishedAt = new Date();
-    await recordCronRun({
-      job: "daily-maintenance",
-      ok: false,
-      startedAt,
-      finishedAt,
-      error: error instanceof Error ? error.message : "unknown",
-    }).catch(() => undefined);
-    await reportOperationalError("cron:daily-maintenance", error);
-    return NextResponse.json(
-      { ok: false, error: "Daily maintenance failed" },
-      { status: 500 },
-    );
-  }
+    const schedule = scheduled ? await readDailyMaintenanceSchedule() : null;
+    if (schedule?.current) {
+      return NextResponse.json({ ok: true, skipped: true, status: "healthy", nextRunAt: schedule.nextRunAt });
+    }
+    const lastAttempt = schedule?.lastAttemptAt?.getTime();
+    if (lastAttempt && Date.now() - lastAttempt < 4 * 60_000) {
+      return NextResponse.json({ ok: true, skipped: true, status: "retry-pending" }, { status: 202 });
+    }
 
-  });
+    return await withPublicDiscoveryMutation(async () => {
+      const result = await runRecordedDailyMaintenance(schedule?.dueAt);
+      return NextResponse.json(
+        schedule ? { ...result, nextRunAt: schedule.nextRunAt } : result,
+        { status: result.status === "already-running" ? 202 : 200 },
+      );
+    });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Daily maintenance failed" }, { status: 500 });
+  }
 }

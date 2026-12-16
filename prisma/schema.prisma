@@ -250,6 +250,7 @@ model User {
   collaborationInvitesSent WorkspaceCollaborationInvite[] @relation("WorkspaceCollaborationInviteSender")
   collaborationInvitesReceived WorkspaceCollaborationInvite[] @relation("WorkspaceCollaborationInviteTarget")
   publicProfile          UserPublicProfile?
+  supplementaryProfile UserSupplementaryProfile?
   publicTeamMemberships  WorkspaceTeamMember[]
   productsCreated        Product[]               @relation("ProductCreatedBy")
   needsCreated           Need[]                  @relation("NeedCreatedBy")
@@ -273,6 +274,17 @@ model User {
 
   @@index([mergedIntoUserId])
   @@map("users")
+}
+
+model UserSupplementaryProfile {
+  userId      String    @id
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers     Json
+  step        Int       @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("user_supplementary_profiles")
 }
 
 model UserPasswordCredential {
