@@ -18,6 +18,7 @@ import {
   FileText,
   Flag,
   Image,
+  Inbox,
   LayoutDashboard,
   LifeBuoy,
   Lightbulb,
@@ -73,6 +74,7 @@ const routeIcons: Record<string, IconComponent> = {
   signals: Activity,
   messages: MessageSquare,
   tickets: LifeBuoy,
+  inbox: Inbox,
   services: CalendarDays,
   complaints: ShieldAlert,
   evidence: LockKeyhole,
@@ -112,14 +114,40 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [inboxUnread, setInboxUnread] = useState(0);
+
+  useEffect(() => {
+    if (!allowedSlugs.includes("inbox")) return;
+    const controller = new AbortController();
+    fetch("/api/admin/inbox/summary", { credentials: "include", headers: { Accept: "application/json" }, signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { unread?: unknown } | null) => {
+        if (payload && typeof payload.unread === "number" && Number.isFinite(payload.unread)) {
+          setInboxUnread(Math.max(0, Math.floor(payload.unread)));
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [allowedSlugs, pathname]);
 
   const visibleRoutes = useMemo(() => {
     const base = adminRoutes.filter((route) => allowedSlugs.includes(route.slug));
     if (allowedSlugs.includes("users") || allowedSlugs.includes("promotions") || allowedSlugs.includes("communications")) {
       base.push({ slug: "referral-links", entity: "users", title: "لینک‌های دعوت", singular: "لینک دعوت", description: "ساخت لینک استاندارد، آمار بازدید و ثبت‌نام و دعوت‌نامه شخصی سازندگان", group: "رشد" });
     }
+    if (allowedSlugs.includes("inbox")) {
+      base.push({
+        slug: "inbox",
+        entity: "tickets",
+        title: "صندوق پیام‌ها",
+        singular: "پیام",
+        description: "پیام‌های فرم تماس کاربران، وضعیت پیگیری، یادداشت داخلی و پاسخ ایمیلی با تأیید مدیر",
+        group: "اعتماد و پشتیبانی",
+        badge: inboxUnread > 0 ? inboxUnread.toLocaleString("fa-IR") : undefined,
+      });
+    }
     return base;
-  }, [allowedSlugs]);
+  }, [allowedSlugs, inboxUnread]);
   const activeRoute = useMemo(
     () => visibleRoutes.find((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`)),
     [pathname, visibleRoutes],
