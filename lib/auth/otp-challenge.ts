@@ -31,6 +31,7 @@ export type OtpChallengeIssueResult =
         | "provider-circuit"
         | "verification-locked"
         | "delivery-failed"
+        | "recipient-invalid"
         | "delivery-uncertain";
       retryAfter?: number;
     };
@@ -42,6 +43,10 @@ type IssueOtpChallengeOptions = {
   exposeDevelopmentCode: boolean;
   deliver: (code: string, expiresIn: number) => Promise<unknown>;
 };
+
+function isProviderInvalidMailbox(message: string) {
+  return /invalid[`'" ]*(to|email)|not a valid (email|address)|email address is invalid/i.test(message);
+}
 
 /**
  * Single delivery state machine for authentication OTPs. Routes are responsible
@@ -114,6 +119,17 @@ export async function issueOtpChallenge({
             reason: "delivery-uncertain",
             retryAfter: OTP_DELIVERY_UNCERTAIN_SECONDS,
           };
+        }
+
+        if (
+          channel === "email" &&
+          isOtpDeliveryError(error) &&
+          error.kind === "rejected" &&
+          isProviderInvalidMailbox(error.message)
+        ) {
+          if (challenge.createdNew) await deleteOtp(challengeIdentifier);
+          await releaseOtpSend(recipient, reservation.token);
+          return { ok: false, reason: "recipient-invalid" };
         }
 
         // Explicit provider rejection/configuration failure is safe to retry.

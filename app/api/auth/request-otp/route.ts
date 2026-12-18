@@ -62,6 +62,12 @@ function challengeFailureResponse(
       retryAfter,
     );
   }
+  if (reason === "recipient-invalid") {
+    return NextResponse.json(
+      { ok: false, message: "این ایمیل نامعتبر است." },
+      { status: 400 },
+    );
+  }
   if (reason === "delivery-failed") {
     return dependencyResponse("ارسال کد انجام نشد. لطفاً کمی بعد دوباره تلاش کن.");
   }

@@ -21,10 +21,18 @@ test("rejects invalid identity values", () => {
   assert.equal(validateAuthIdentity("not-an-email", "email").ok, false);
 });
 
-test("accepts gmail.com and gamil.com addresses without bypassing email verification", () => {
+test("accepts company mailboxes as well as gmail, and says invalid emails are invalid", () => {
+  const company = validateAuthIdentity("  Engineer@Acme.CO.IR ", "email");
   const gmail = validateAuthIdentity("  Person@GMAIL.COM ", "email");
-  const gamil = validateAuthIdentity("  Person@GAMIL.COM ", "email");
+  const outlook = validateAuthIdentity("person@outlook.com", "email");
 
+  assert.deepEqual(company, {
+    ok: true,
+    channel: "email",
+    identifier: "engineer@acme.co.ir",
+    phone: null,
+    email: "engineer@acme.co.ir",
+  });
   assert.deepEqual(gmail, {
     ok: true,
     channel: "email",
@@ -32,13 +40,14 @@ test("accepts gmail.com and gamil.com addresses without bypassing email verifica
     phone: null,
     email: "person@gmail.com",
   });
-  assert.deepEqual(gamil, {
-    ok: true,
-    channel: "email",
-    identifier: "person@gamil.com",
-    phone: null,
-    email: "person@gamil.com",
-  });
-  assert.equal(validateAuthIdentity("person@gamil", "email").ok, false);
-  assert.equal(validateAuthIdentity("person@@gamil.com", "email").ok, false);
+  assert.equal(outlook.ok, true);
+  const missingDomain = validateAuthIdentity("person@gamil", "email");
+  const doubleAt = validateAuthIdentity("person@@company.com", "email");
+  const doubleDot = validateAuthIdentity("person@company..com", "email");
+  assert.equal(missingDomain.ok, false);
+  assert.equal(doubleAt.ok, false);
+  assert.equal(doubleDot.ok, false);
+  if (!missingDomain.ok) assert.equal(missingDomain.message, "این ایمیل نامعتبر است.");
+  if (!doubleAt.ok) assert.equal(doubleAt.message, "این ایمیل نامعتبر است.");
+  if (!doubleDot.ok) assert.equal(doubleDot.message, "این ایمیل نامعتبر است.");
 });

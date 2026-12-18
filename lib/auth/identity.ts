@@ -16,8 +16,22 @@ export type InvalidAuthIdentity = {
   message: string;
 };
 
+export const INVALID_EMAIL_MESSAGE = "این ایمیل نامعتبر است.";
+
 export function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
+}
+
+/**
+ * Logical mailbox check: a real address shape on any public domain.
+ * Gmail is not special. Company and work addresses are accepted.
+ * Only malformed addresses (missing domain, double dots, bad characters) fail.
+ */
+function hasLogicalEmailDomain(email: string) {
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  const labels = domain.split(".");
+  const tld = labels[labels.length - 1] ?? "";
+  return /^[a-z]{2,24}$/.test(tld);
 }
 
 export function validateEmail(value: unknown) {
@@ -26,8 +40,8 @@ export function validateEmail(value: unknown) {
   }
 
   const email = normalizeEmail(value);
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email)) {
-    return { ok: false as const, message: "ایمیل معتبر نیست. نمونه درست: name@example.com" };
+  if (!isValidEmailAddress(email) || !hasLogicalEmailDomain(email)) {
+    return { ok: false as const, message: INVALID_EMAIL_MESSAGE };
   }
 
   return { ok: true as const, email };

@@ -56,9 +56,9 @@ export async function POST(request: Request) {
   if (!isValidEmailAddress(email))
     return NextResponse.json(
       {
-        title: "ایمیل را بررسی کن",
-        message: "آدرس ایمیل درست نیست.",
-        suggestion: "ایمیل را مانند name@example.com وارد کن.",
+        title: "ایمیل نامعتبر است",
+        message: "این ایمیل نامعتبر است.",
+        suggestion: "نشانی را کامل وارد کن. ایمیل کاری شرکت هم قابل ثبت است.",
         errorCode: "EMAIL_INVALID",
       },
       { status: 400 },
@@ -129,6 +129,17 @@ export async function POST(request: Request) {
           retryAfter: issued.retryAfter,
         },
         { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
+      );
+    }
+    if (issued.reason === "recipient-invalid") {
+      return NextResponse.json(
+        {
+          title: "ایمیل نامعتبر است",
+          message: "این ایمیل نامعتبر است.",
+          suggestion: "نشانی را کامل وارد کن. ایمیل کاری شرکت هم قابل ثبت است.",
+          errorCode: "EMAIL_INVALID",
+        },
+        { status: 400 },
       );
     }
     if (issued.reason === "delivery-failed") {

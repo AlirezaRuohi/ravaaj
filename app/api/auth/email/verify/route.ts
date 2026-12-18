@@ -138,9 +138,9 @@ export async function POST(request: Request) {
   if (!isValidEmailAddress(email))
     return NextResponse.json(
       {
-        title: "ایمیل را بررسی کن",
-        message: "آدرس ایمیل درست نیست.",
-        suggestion: "ایمیل را مانند name@example.com وارد کن.",
+        title: "ایمیل نامعتبر است",
+        message: "این ایمیل نامعتبر است.",
+        suggestion: "نشانی را کامل وارد کن. ایمیل کاری شرکت هم قابل ثبت است.",
         errorCode: "EMAIL_INVALID",
       },
       { status: 400 },

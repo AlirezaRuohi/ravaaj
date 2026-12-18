@@ -1,6 +1,7 @@
 "use client";
 
 import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+import { validateEmail } from "@/lib/auth/identity";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -2179,15 +2180,16 @@ export default function AccountDashboardPanel() {
   async function requestEmailVerification() {
     if (emailRequestInFlightRef.current) return;
 
-    const normalizedEmail = emailDraft.trim().toLowerCase();
+    const checked = validateEmail(emailDraft);
     setEmailFeedback(null);
-    if (!normalizedEmail) {
+    if (!checked.ok) {
       setEmailFeedback({
-        title: "ایمیل را وارد کن",
-        message: "برای دریافت کد، ابتدا آدرس ایمیل را کامل وارد کن.",
+        title: "ایمیل نامعتبر است",
+        message: checked.message,
       });
       return;
     }
+    const normalizedEmail = checked.email;
 
     emailRequestInFlightRef.current = true;
     setEmailBusy(true);

@@ -21,6 +21,7 @@ import {
   secondsUntil,
   SIGN_IN_EMAIL_CODE_SESSION_KEY,
 } from "@/lib/auth/client-email-code-session";
+import { validateEmail } from "@/lib/auth/identity";
 import {
   ArrowLeft,
   ArrowRight,
@@ -146,7 +147,7 @@ export default function AuthModal({
   const otpValue = otp.join("");
   const canRequestOtp =
     (mode === "email"
-      ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)
+      ? validateEmail(normalizedEmail).ok
       : isValidIranPhone(phone))
     && !loading && lockedFor === 0;
   const canVerifyOtp = otpValue.length === OTP_LENGTH && !loading && lockedFor === 0;
@@ -251,8 +252,9 @@ export default function AuthModal({
         (step === "otp" && secondsLeft > 0)) return;
 
     if (mode === "email") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
-        setError("ایمیل معتبر وارد کن؛ مثلاً name@example.com");
+      const valid = validateEmail(email);
+      if (!valid.ok) {
+        setError(valid.message);
         return;
       }
     } else if (!isValidIranPhone(phone)) {
@@ -393,8 +395,8 @@ export default function AuthModal({
       setError("ایمیل یا شماره موبایل و رمز عبور را وارد کن.");
       return;
     }
-    if (mode === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
-      setError("ایمیل معتبر وارد کن.");
+    if (mode === "email" && !validateEmail(email).ok) {
+      setError("این ایمیل نامعتبر است.");
       return;
     }
     if (mode === "mobile" && !isValidIranPhone(phone)) {
