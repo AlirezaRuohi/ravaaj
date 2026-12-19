@@ -353,6 +353,15 @@ function classNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
 
+type ProductDraftSummary = { slug: string; title: string; status: "draft"; createdAt: string; updatedAt: string };
+type ProductDraftListStatus = "idle" | "loading" | "ready" | "error";
+
+function formatProductDraftDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "زمان نامشخص";
+  return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
 function normalizeText(value: string) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -2814,32 +2823,63 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [pendingIntent, setPendingIntent] = useState<"draft" | "review" | null>(null);
   const [previousReviewSlug, setPreviousReviewSlug] = useState("");
   const [hasSavedExisting, setHasSavedExisting] = useState(false);
-  const [resume, setResume] = useState<{ workspaceId: string; slug: string } | null>(null);
+  const [draftSummaries, setDraftSummaries] = useState<ProductDraftSummary[]>([]);
+  const [draftListStatus, setDraftListStatus] = useState<ProductDraftListStatus>("idle");
+  const [draftListError, setDraftListError] = useState("");
+  const [draftFlowChoice, setDraftFlowChoice] = useState<"continue" | "new" | null>(null);
+  const [draftListRetry, setDraftListRetry] = useState(0);
   const dirty = JSON.stringify(form) !== savedForm;
+  const draftSelectionRequired = !isEditMode && !draftSlug && (
+    !ownerWorkspaceId || draftListStatus !== "ready" ||
+    (draftSummaries.length > 0 && draftFlowChoice !== "new")
+  );
   const funnelSession = useRef<string | null>(null);
   const eventDedupe = useRef(new Set<string>());
   const funnelMode = editingCorrection ? "correction" : editingDraft ? "draft" : isEditMode ? "edit" : "create";
 
   useEffect(() => {
-    if (isEditMode || !ownerWorkspaceId || draftSlug || submitted) return;
-    const key = "ravaaj:product-draft:" + ownerWorkspaceId;
-    let saved: { slug?: unknown; savedAt?: unknown } | undefined;
-    try {
-      saved = JSON.parse(window.sessionStorage.getItem(key) || "null") ?? undefined;
-    } catch { return; }
-    if (typeof saved?.slug !== "string" || typeof saved.savedAt !== "number" || Date.now() - saved.savedAt > 7 * 86_400_000) return;
-    const { slug } = saved;
-    const query = new URLSearchParams({ workspaceId: ownerWorkspaceId, slug });
+    if (isEditMode || !ownerWorkspaceId || submitted) {
+      if (isEditMode || submitted) {
+        setDraftSummaries([]);
+        setDraftListStatus("idle");
+        setDraftFlowChoice(null);
+      }
+      return;
+    }
     const controller = new AbortController();
-    void fetch("/api/me/products?" + query, { credentials: "same-origin", signal: controller.signal })
-      .then(async (response) => response.ok ? await response.json() as { products?: { slug: string; status: string }[] } : null)
-      .then((payload) => {
-        if (!controller.signal.aborted && payload?.products?.some((item) => item.slug === slug && item.status === "draft")) {
-          setResume({ workspaceId: ownerWorkspaceId, slug });
-        }
-      }).catch(() => {});
+    setDraftListStatus("loading");
+    setDraftListError("");
+    setDraftSummaries([]);
+    setDraftFlowChoice(null);
+    const query = new URLSearchParams({ workspaceId: ownerWorkspaceId, draftsOnly: "true" });
+    void fetch("/api/me/products?" + query, {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => null) as {
+        loggedIn?: unknown; message?: unknown; products?: unknown;
+      } | null;
+      if (!response.ok || payload?.loggedIn !== true) {
+        throw new Error(typeof payload?.message === "string" ? payload.message : "دریافت پیش‌نویس‌ها ناموفق بود.");
+      }
+      const products: ProductDraftSummary[] = Array.isArray(payload.products)
+        ? payload.products.flatMap((item) => {
+            if (!item || typeof item !== "object") return [];
+            const row = item as Record<string, unknown>;
+            if (typeof row.slug !== "string" || typeof row.title !== "string" || row.status !== "draft" ||
+              typeof row.createdAt !== "string" || typeof row.updatedAt !== "string") return [];
+            return [{ slug: row.slug, title: row.title, status: "draft" as const, createdAt: row.createdAt, updatedAt: row.updatedAt }];
+          }) : [];
+      if (controller.signal.aborted) return;
+      setDraftSummaries(products);
+      setDraftFlowChoice(products.length === 0 ? "new" : null);
+      setDraftListStatus("ready");
+    }).catch((cause: unknown) => {
+      if (controller.signal.aborted) return;
+      setDraftListError(cause instanceof Error ? cause.message : "دریافت پیش‌نویس‌ها ناموفق بود.");
+      setDraftListStatus("error");
+    });
     return () => controller.abort();
-  }, [draftSlug, isEditMode, ownerWorkspaceId, submitted]);
+  }, [draftListRetry, isEditMode, ownerWorkspaceId, submitted]);
 
   useEffect(() => {
     if (!dirty || submitted) return;
@@ -2864,6 +2904,23 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       sendProductFormEvent(session, "step_viewed", funnelMode, step);
     }
   }, [funnelMode, step, submitted]);
+
+  function handleOwnerWorkspaceChange(nextWorkspaceId: string) {
+    if (nextWorkspaceId === ownerWorkspaceId) return;
+    setOwnerWorkspaceId(nextWorkspaceId);
+    setDraftFlowChoice(null);
+    setDraftSummaries([]);
+    setDraftListStatus("idle");
+    setDraftListError("");
+    setForm(INITIAL_FORM);
+    setSavedForm(JSON.stringify(INITIAL_FORM));
+    setDraftSlug("");
+    setFieldErrors({});
+    setError("");
+    pending.current = null;
+    setPendingIntent(null);
+    setPreviousReviewSlug("");
+  }
 
   function track(event: "draft_saved" | "submit_attempted" | "validation_blocked" | "submitted", fields: string[] = [], eventStep = step) {
     if (funnelMode === "edit") return;
@@ -2903,6 +2960,24 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     scrollToFormTop();
   }
 
+  const previousFormForErrors = useRef(form);
+  useEffect(() => {
+    const previous = previousFormForErrors.current;
+    const changedFields = (Object.keys(fieldErrors) as ProductSubmissionValidationField[]).filter((field) => {
+      const key = field as keyof ProductFormData;
+      return JSON.stringify(previous[key]) !== JSON.stringify(form[key]);
+    });
+    previousFormForErrors.current = form;
+    if (!changedFields.length) return;
+    const clearedAll = Object.keys(fieldErrors).every((field) => changedFields.includes(field as ProductSubmissionValidationField));
+    setFieldErrors((current) => {
+      const next = { ...current };
+      for (const field of changedFields) delete next[field];
+      return next;
+    });
+    if (clearedAll) setError("");
+  }, [fieldErrors, form]);
+
   function submissionPayloadForValidation() {
     return {
       ...form,
@@ -2938,6 +3013,23 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       target?.scrollIntoView({ behavior: "smooth", block: "center" });
     }));
     return true;
+  }
+
+  function presentServerFieldErrors(mutationError: ProductMutationRequestError, intent: PublishMode) {
+    if (!mutationError.fields.length) return;
+    const nextErrors = Object.fromEntries(mutationError.fields.map((field) =>
+      [field, mutationError.fieldErrors[field] || mutationError.message],
+    )) as Partial<Record<ProductSubmissionValidationField, string>>;
+    setFieldErrors((current) => ({ ...current, ...nextErrors }));
+    const issues = validateProductSubmission(buildSubmissionPayload(intent), { requirePublicationFields: intent === "review" });
+    const firstField = mutationError.fields[0];
+    const firstIssue = issues.find((issue) => issue.field === firstField);
+    if (firstIssue && firstIssue.step !== step) setStep(firstIssue.step);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-product-field="${firstField}"]`);
+      target?.focus();
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }));
   }
 
   function validateStepForNavigation(currentStep = step) {
@@ -3087,9 +3179,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         if (operation.result.slug) {
           setDraftSlug(operation.result.slug);
           if (!isEditMode && ownerWorkspaceId) {
-            try {
-              window.sessionStorage.setItem("ravaaj:product-draft:" + ownerWorkspaceId, JSON.stringify({ slug: operation.result.slug, savedAt: Date.now() }));
-            } catch { /* server copy stays in «محصولات من» */ }
+            // The database-backed draft list is the source of truth.
           }
         }
         if (operation.result.updatedAt) version.current = operation.result.updatedAt;
@@ -3107,6 +3197,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       showDashboardToast({ type: "success", title: editingCorrection ? "اصلاحات ذخیره شد؛ هنوز ارسال نشده" : "پیش‌نویس ذخیره شد" });
     } catch (error) {
       setPendingIntent(pending.current?.intent ?? null);
+      if (error instanceof ProductMutationRequestError && error.status === 400) presentServerFieldErrors(error, "draft");
       setError(error instanceof Error ? error.message : "پیش‌نویس ذخیره نشد.");
     } finally {
       submittingNow.current = false;
@@ -3168,9 +3259,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       const saved = await commitProductMutation(pending, attempt);
       setPendingIntent(null);
       track("submitted");
-      if (!isEditMode && ownerWorkspaceId) {
-        try { window.sessionStorage.removeItem("ravaaj:product-draft:" + ownerWorkspaceId); } catch { /* optional pointer */ }
-      }
       if (saved.replayed && saved.sent.formSnapshot !== attempt.formSnapshot) {
         setPreviousReviewSlug(saved.result.slug ?? productSlug ?? "");
         setSavedForm(saved.sent.formSnapshot);
@@ -3186,7 +3274,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       });
     } catch (error) {
       setPendingIntent(pending.current?.intent ?? null);
-      if (error instanceof ProductMutationRequestError && error.status === 400 && error.fields.length) track("validation_blocked", error.fields);
+      if (error instanceof ProductMutationRequestError && error.status === 400) {
+        if (error.fields.length) track("validation_blocked", error.fields);
+        presentServerFieldErrors(error, "review");
+      }
       setError(error instanceof Error ? error.message : "ارسال محصول ناموفق بود.");
     } finally {
       submittingNow.current = false;
@@ -3289,31 +3380,59 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             <div className="mx-auto mt-5 max-w-xl text-right">
               <PublisherIdentitySelector
                 value={ownerWorkspaceId}
-                onChange={setOwnerWorkspaceId}
+                onChange={handleOwnerWorkspaceChange}
                 onIdentityChange={setPublisherIdentity}
-                disabled={loading || draftSaving || anyMediaBusy || Boolean(draftSlug || pendingIntent || previousReviewSlug)}
+                disabled={loading || draftSaving || anyMediaBusy || dirty || Boolean(draftSlug || pendingIntent || previousReviewSlug)}
               />
               <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
                 نام و تصویر شما در صفحه عمومی این مورد به دیگران نمایش داده می‌شود.
               </p>
             </div>
           ) : null}
-          <div className="mt-5 min-w-0 max-w-full sm:mt-7">
-            <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
-          </div>
+          {draftSelectionRequired ? (
+            <section className="mx-auto mt-5 max-w-2xl rounded-3xl border border-violet-200 bg-violet-50/70 p-4 text-right sm:p-6" dir="rtl" aria-live="polite">
+              {!ownerWorkspaceId || draftListStatus === "idle" || draftListStatus === "loading" ? (
+                <div className="flex min-h-24 items-center justify-center gap-3 text-sm font-bold text-violet-800" role="status" aria-busy="true">
+                  <Loader2 className="h-5 w-5 motion-safe:animate-spin" />
+                  {!ownerWorkspaceId ? "در حال آماده‌سازی هویت منتشرکننده…" : "در حال بررسی پیش‌نویس‌های این هویت…"}
+                </div>
+              ) : draftListStatus === "error" ? (
+                <div className="space-y-3"><h2 className="text-base font-black text-slate-950">پیش‌نویس‌ها دریافت نشدند</h2><p className="text-sm font-bold leading-7 text-rose-700">{draftListError}</p><button type="button" onClick={() => setDraftListRetry((value) => value + 1)} className="rounded-xl bg-violet-600 px-4 py-3 text-xs font-black text-white transition hover:bg-violet-700">تلاش دوباره</button></div>
+              ) : draftFlowChoice === "continue" ? (
+                <div className="space-y-4">
+                  <div><h2 className="text-base font-black text-slate-950">کدام پیش‌نویس را ادامه می‌دهی؟</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">همه پیش‌نویس‌های ذخیره‌شده برای این هویت در این فهرست آمده‌اند.</p></div>
+                  <div className="space-y-2">
+                    {draftSummaries.map((draft) => (
+                      <Link key={draft.slug} href={`/creator/products/${encodeURIComponent(draft.slug)}/edit?workspaceId=${encodeURIComponent(ownerWorkspaceId)}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-right transition hover:border-violet-300 hover:bg-violet-50/50">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><FileText className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1"><strong className="block truncate text-sm font-black text-slate-900">{draft.title}</strong><span className="mt-1 block text-[11px] font-bold text-slate-500">آخرین ویرایش: {formatProductDraftDate(draft.updatedAt)}</span></span>
+                        <span className="shrink-0 rounded-lg bg-violet-100 px-2.5 py-2 text-[10px] font-black text-violet-700">ادامه</span>
+                      </Link>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setDraftFlowChoice(null)} className="text-xs font-black text-violet-700 underline underline-offset-4">بازگشت به انتخاب مسیر</button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div><h2 className="text-base font-black text-slate-950">پیش‌نویس قبلی برای این هویت وجود دارد</h2><p className="mt-1 text-sm font-bold leading-7 text-slate-600">برای جلوگیری از ساخت ناخواسته محصول تکراری، ابتدا مشخص کن می‌خواهی پیش‌نویس قبلی را ادامه بدهی یا محصولی تازه بسازی.</p></div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button type="button" onClick={() => setDraftFlowChoice("continue")} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-3 text-sm font-black text-violet-800 transition hover:bg-violet-100"><FileText className="h-4 w-4" />ادامه پیش‌نویس قبلی</button>
+                    <button type="button" onClick={() => setDraftFlowChoice("new")} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-700"><Plus className="h-4 w-4" />شروع محصول جدید</button>
+                  </div>
+                  <p className="text-[11px] font-bold text-slate-500">{draftSummaries.length.toLocaleString("fa-IR")} پیش‌نویس ذخیره‌شده</p>
+                </div>
+              )}
+            </section>
+          ) : null}
+          {!draftSelectionRequired ? <div className="mt-5 min-w-0 max-w-full sm:mt-7"><StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} /></div> : null}
         </div>
 
+        {!draftSelectionRequired ? (
         <div className="min-w-0 max-w-full rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
           {editingCorrection && correctionNote ? (
             <aside className="mb-4 whitespace-pre-wrap rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">
               <strong>درخواست اصلاح تیم رواج</strong>
               <p>{correctionNote}</p>
-            </aside>
-          ) : null}
-          {resume && ownerWorkspaceId === resume.workspaceId && !draftSlug && !previousReviewSlug ? (
-            <aside className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm font-bold text-violet-950">
-              یک نسخهٔ ذخیره‌شده در این هویت داری.{" "}
-              <Link onClick={confirmLeave} href={`/creator/products/${encodeURIComponent(resume.slug)}/edit?workspaceId=${encodeURIComponent(resume.workspaceId)}`} className="underline">ادامهٔ پیش‌نویس قبلی</Link>
             </aside>
           ) : null}
           <fieldset disabled={loading || draftSaving} className="contents">
@@ -3375,6 +3494,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             loadingLabel={anyMediaBusy ? "در حال آپلود فایل…" : draftSaving ? "در حال ذخیرهٔ پیش‌نویس…" : "در حال ارسال…"}
           /> : null}
         </div>
+        ) : null}
       </div>
     </div>
   );
