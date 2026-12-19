@@ -48,12 +48,18 @@ function recordFromUnknown(value: unknown): Record<string, unknown> {
 }
 
 export async function GET(request: Request) {
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ products: [], loggedIn: false });
-
   const search = new URL(request.url).searchParams;
+  const draftsOnly = search.get("draftsOnly") === "true";
   const requestedWorkspaceId = search.get("workspaceId")?.trim() || null;
   const selectedSlug = search.get("slug")?.trim() || undefined;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json(
+    { products: [], loggedIn: false, ...(draftsOnly ? { message: "برای مشاهده پیش‌نویس‌ها ابتدا وارد حساب کاربری شو." } : {}) },
+    { status: draftsOnly ? 401 : 200 },
+  );
+  if (draftsOnly && !requestedWorkspaceId) return NextResponse.json(
+    { message: "برای دریافت پیش‌نویس‌ها، هویت منتشرکننده را مشخص کن." }, { status: 400 },
+  );
   let rows: Prisma.ProductGetPayload<{ select: typeof legacyMyProductSelect }>[];
   let resolvedWorkspaceId: string | null = null;
   try {
@@ -70,11 +76,11 @@ export async function GET(request: Request) {
 
     resolvedWorkspaceId = activeMembership.workspace.id;
     rows = await prisma.product.findMany({
-      where: { status: { not: ReviewStatus.removed }, OR: [
+      where: { status: draftsOnly ? ReviewStatus.draft : { not: ReviewStatus.removed }, OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
         ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
       ], ...(selectedSlug ? { slug: selectedSlug } : {}) },
-      orderBy: { createdAt: "desc" },
+      orderBy: draftsOnly ? [{ updatedAt: "desc" }, { createdAt: "desc" }] : { createdAt: "desc" },
       select: legacyMyProductSelect,
     });
   } catch (error) {
@@ -87,11 +93,23 @@ export async function GET(request: Request) {
     }
     console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
     rows = await prisma.product.findMany({
-      where: { creatorId: userId, status: { not: ReviewStatus.removed }, ...(selectedSlug ? { slug: selectedSlug } : {}) },
-      orderBy: { createdAt: "desc" },
+      where: { creatorId: userId, status: draftsOnly ? ReviewStatus.draft : { not: ReviewStatus.removed }, ...(selectedSlug ? { slug: selectedSlug } : {}) },
+      orderBy: draftsOnly ? [{ updatedAt: "desc" }, { createdAt: "desc" }] : { createdAt: "desc" },
       select: legacyMyProductSelect,
     });
   }
+
+  if (draftsOnly) return NextResponse.json({
+    loggedIn: true,
+    workspaceId: resolvedWorkspaceId,
+    products: rows.map((product) => ({
+      slug: product.slug,
+      title: product.title?.trim() || "پیش‌نویس بدون عنوان",
+      status: product.status,
+      createdAt: product.createdAt.toISOString(),
+      updatedAt: product.updatedAt.toISOString(),
+    })),
+  }, { headers: { "Cache-Control": "private, no-store" } });
 
   const ids = rows.map((r) => r.id);
   const slugs = rows.map((r) => r.slug);
