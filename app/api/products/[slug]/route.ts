@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
-import { validateProductSubmission } from "@/lib/products/submission-validation";
+import { productSubmissionFieldErrors, validateProductSubmission } from "@/lib/products/submission-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -56,15 +56,16 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
   const rawBody = bodyResult.value;
   const parsed = productSubmissionSchema.safeParse(rawBody);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const field = String(issue?.path[0] ?? "");
-    return NextResponse.json(
-      {
-        message: issue?.code === "custom" ? issue.message : "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن.",
-        fields: field ? [field] : [],
-      },
-      { status: 400 },
-    );
+    const fieldErrors = Object.fromEntries(parsed.error.issues.flatMap((issue) => {
+      const field = String(issue.path[0] ?? "");
+      if (!field) return [];
+      return [[field, issue.code === "custom" ? issue.message : "مقدار این فیلد معتبر نیست."]];
+    }));
+    const fields = Object.keys(fieldErrors);
+    return NextResponse.json({
+      message: fields.length ? fieldErrors[fields[0]!] : "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن.",
+      fields, fieldErrors,
+    }, { status: 400 });
   }
   const body = rawBody as {
     name?: string;
@@ -128,10 +129,8 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
     requirePublicationFields: body.publishMode === "review" || body.publishMode === "scheduled",
   });
   if (issues.length) {
-    return NextResponse.json(
-      { message: issues[0].message, fields: issues.map((issue) => issue.field) },
-      { status: 400 },
-    );
+    const fieldErrors = productSubmissionFieldErrors(issues);
+    return NextResponse.json({ message: issues[0].message, fields: Object.keys(fieldErrors), fieldErrors }, { status: 400 });
   }
   const readReceipt = readSubmissionReceipt(request, ["product-edit", userId, slug], parsed.data);
   if (readReceipt.error) return readReceipt.error;
