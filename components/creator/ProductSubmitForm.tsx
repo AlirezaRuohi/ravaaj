@@ -3107,6 +3107,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     return {
       ...form,
       draftSlug: draftSlug || undefined,
+      draftStartConfirmed: !isEditMode && !draftSlug && draftFlowChoice === "new",
       ownerWorkspaceId: ownerWorkspaceId || undefined,
       publishMode: mode,
       name: normalizeText(form.name),
