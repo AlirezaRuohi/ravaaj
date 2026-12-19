@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { normalizeProductMutationFieldErrors } from "./mutation-client";
 import { normalizeProductViewingUrl, validateProductSubmission, validateProductSubmissionStep } from "./submission-validation";
 import { PRODUCT_PRIMARY_CATEGORIES, PRODUCT_PRIMARY_KIND_OPTIONS, isDigitalProductSubmissionKind, isProductSubmissionCategory, productSubmissionKindLabel, resolveProductSubmissionKind } from "./submission-policy";
 
@@ -143,4 +144,25 @@ test("product video links must be public HTTPS URLs", () => {
 test("scheduled product publication must be in the future", () => {
   assert.equal(validateProductSubmission({ publishMode: "scheduled", scheduledAt: "2020-01-01T10:00:00.000Z" })[0]?.field, "scheduledAt");
   assert.deepEqual(validateProductSubmission({ publishMode: "scheduled", scheduledAt: "2099-01-01T10:00:00.000Z" }), []);
+});
+
+
+test("server product validation errors retain separate messages for every named field", () => {
+  const normalized = normalizeProductMutationFieldErrors(
+    ["website", "galleryUrls"], { website: "نشانی وب‌سایت معتبر نیست." }, "اطلاعات محصول را بررسی کن.",
+  );
+  assert.deepEqual(normalized.fields, ["website", "galleryUrls"]);
+  assert.deepEqual(normalized.fieldErrors, {
+    website: "نشانی وب‌سایت معتبر نیست.", galleryUrls: "اطلاعات محصول را بررسی کن.",
+  });
+});
+
+test("server field error payloads are bounded and tolerate malformed values", () => {
+  const normalized = normalizeProductMutationFieldErrors(
+    ["validField", 12, "invalid-field", "validField"], { otherField: "پیام مستقل", ignored: null }, "خطای عمومی",
+  );
+  assert.deepEqual(normalized.fields, ["validField", "otherField", "ignored"]);
+  assert.deepEqual(normalized.fieldErrors, {
+    validField: "خطای عمومی", otherField: "پیام مستقل", ignored: "خطای عمومی",
+  });
 });
