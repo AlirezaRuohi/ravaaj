@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeProductMutationFieldErrors } from "./mutation-client";
+import { shouldBlockNewProductWithoutDraftChoice } from "./draft-start";
 import { normalizeProductViewingUrl, validateProductSubmission, validateProductSubmissionStep } from "./submission-validation";
 import { PRODUCT_PRIMARY_CATEGORIES, PRODUCT_PRIMARY_KIND_OPTIONS, isDigitalProductSubmissionKind, isProductSubmissionCategory, productSubmissionKindLabel, resolveProductSubmissionKind } from "./submission-policy";
 
@@ -165,4 +166,26 @@ test("server field error payloads are bounded and tolerate malformed values", ()
   assert.deepEqual(normalized.fieldErrors, {
     validField: "خطای عمومی", otherField: "پیام مستقل", ignored: "خطای عمومی",
   });
+});
+
+
+test("a new product is blocked until the user explicitly chooses a new start when drafts exist", () => {
+  assert.equal(shouldBlockNewProductWithoutDraftChoice({
+    draftSlug: undefined, existingDraftCount: 1, draftStartConfirmed: false,
+  }), true);
+  assert.equal(shouldBlockNewProductWithoutDraftChoice({
+    draftSlug: undefined, existingDraftCount: 3, draftStartConfirmed: undefined,
+  }), true);
+});
+
+test("draft continuation and explicitly confirmed new products are not blocked", () => {
+  assert.equal(shouldBlockNewProductWithoutDraftChoice({
+    draftSlug: "existing-draft-slug", existingDraftCount: 3, draftStartConfirmed: false,
+  }), false);
+  assert.equal(shouldBlockNewProductWithoutDraftChoice({
+    draftSlug: undefined, existingDraftCount: 3, draftStartConfirmed: true,
+  }), false);
+  assert.equal(shouldBlockNewProductWithoutDraftChoice({
+    draftSlug: undefined, existingDraftCount: 0, draftStartConfirmed: false,
+  }), false);
 });
