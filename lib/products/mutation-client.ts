@@ -13,14 +13,31 @@ export class ProductMutationRequestError extends Error {
 
   readonly status?: number;
   readonly fields: string[];
+  readonly fieldErrors: Record<string, string>;
 
-  constructor(message: string, kind: "network" | "server" | "response", status?: number, fields: string[] = []) {
+  constructor(message: string, kind: "network" | "server" | "response", status?: number,
+    fields: string[] = [], fieldErrors: Record<string, string> = {}) {
     super(message);
     this.name = "ProductMutationRequestError";
     this.kind = kind;
     this.status = status;
     this.fields = fields;
+    this.fieldErrors = fieldErrors;
   }
+}
+
+export function normalizeProductMutationFieldErrors(rawFields: unknown, rawFieldErrors: unknown, fallbackMessage: string) {
+  const source = rawFieldErrors && typeof rawFieldErrors === "object" && !Array.isArray(rawFieldErrors)
+    ? rawFieldErrors as Record<string, unknown> : {};
+  const fields = [...new Set([
+    ...(Array.isArray(rawFields) ? rawFields.filter((field): field is string => typeof field === "string") : []),
+    ...Object.keys(source),
+  ])].filter((field) => /^[a-z][A-Za-z0-9]*$/.test(field)).slice(0, 20);
+  const fieldErrors = Object.fromEntries(fields.map((field) => {
+    const message = source[field];
+    return [field, typeof message === "string" && message.trim() ? message : fallbackMessage];
+  }));
+  return { fields, fieldErrors };
 }
 
 function responseMessage(status: number) {
@@ -65,8 +82,8 @@ export async function requestProductMutation(
       : typeof data?.error === "string" && data.error.trim()
         ? data.error
         : responseMessage(response.status);
-    const fields = Array.isArray(data?.fields) ? data.fields.filter((field): field is string => typeof field === "string").slice(0, 20) : [];
-    throw new ProductMutationRequestError(message, "server", response.status, fields);
+    const normalized = normalizeProductMutationFieldErrors(data?.fields, data?.fieldErrors, message);
+    throw new ProductMutationRequestError(message, "server", response.status, normalized.fields, normalized.fieldErrors);
   }
 
   if (data?.ok !== true || (method === "POST" && (typeof data.slug !== "string" || !data.slug.trim()))) {
