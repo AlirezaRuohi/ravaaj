@@ -13,7 +13,7 @@ import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
-import { validateProductSubmission } from "@/lib/products/submission-validation";
+import { productSubmissionFieldErrors, validateProductSubmission } from "@/lib/products/submission-validation";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
 import { PRODUCT_LANDING_KIND_DB_VALUES, type ProductLandingKind } from "@/lib/products/presentation";
 
@@ -96,14 +96,16 @@ async function createProduct(request: Request) {
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
   const parsed = productSubmissionSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const field = String(issue?.path[0] ?? "");
-    const message = issue?.code === "custom"
-      ? issue.message
-      : textFields[field]
-        ? textFields[field] + " باید به‌صورت متن وارد شود."
-        : "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن.";
-    return NextResponse.json({ message, fields: field ? [field] : [] }, { status: 400 });
+    const fieldErrors = Object.fromEntries(parsed.error.issues.flatMap((issue) => {
+      const field = String(issue.path[0] ?? "");
+      if (!field) return [];
+      const message = issue.code === "custom" ? issue.message :
+        textFields[field] ? textFields[field] + " باید به‌صورت متن وارد شود." : "مقدار این فیلد معتبر نیست.";
+      return [[field, message]];
+    }));
+    const fields = Object.keys(fieldErrors);
+    const message = fields.length ? fieldErrors[fields[0]!] : "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن.";
+    return NextResponse.json({ message, fields, fieldErrors }, { status: 400 });
   }
   const body = parsed.data;
   const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
@@ -115,10 +117,8 @@ async function createProduct(request: Request) {
     requirePublicationFields: !isDraft,
   });
   if (publicationIssues.length) {
-    return NextResponse.json(
-      { message: publicationIssues[0].message, fields: publicationIssues.map((issue) => issue.field) },
-      { status: 400 },
-    );
+    const fieldErrors = productSubmissionFieldErrors(publicationIssues);
+    return NextResponse.json({ message: publicationIssues[0].message, fields: Object.keys(fieldErrors), fieldErrors }, { status: 400 });
   }
 
   const submission = {
