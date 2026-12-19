@@ -12,6 +12,7 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
+import { shouldBlockNewProductWithoutDraftChoice } from "@/lib/products/draft-start";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 import { productSubmissionFieldErrors, validateProductSubmission } from "@/lib/products/submission-validation";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
@@ -112,6 +113,28 @@ async function createProduct(request: Request) {
   const activeWorkspace = activeMembership.workspace;
   const publisher = await resolvePublisherIdentity(activeWorkspace.id);
   const isDraft = body.publishMode === "draft";
+
+  if (!body.draftSlug?.trim()) {
+    const existingDraftCount = await prisma.product.count({
+      where: {
+        status: ReviewStatus.draft,
+        OR: [
+          { ownerWorkspaceId: activeWorkspace.id },
+          ...(activeWorkspace.type === "personal" ? [{ ownerWorkspaceId: null, creatorId: user.id }] : []),
+        ],
+      },
+    });
+    if (shouldBlockNewProductWithoutDraftChoice({
+      draftSlug: body.draftSlug,
+      existingDraftCount,
+      draftStartConfirmed: body.draftStartConfirmed,
+    })) {
+      return NextResponse.json({
+        code: "PRODUCT_DRAFT_CHOICE_REQUIRED",
+        message: "برای این هویت پیش‌نویس قبلی وجود دارد. ابتدا ادامهٔ پیش‌نویس یا شروع محصول جدید را انتخاب کن.",
+      }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    }
+  }
 
   const publicationIssues = validateProductSubmission(body as Record<string, unknown>, {
     requirePublicationFields: !isDraft,
