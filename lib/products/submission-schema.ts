@@ -63,6 +63,7 @@ const productSubmissionObject = z.object({
   ownerWorkspaceId: text,
   acceptedTerms: z.boolean(),
   expectedUpdatedAt: z.string().datetime(),
+  draftStartConfirmed: z.boolean(),
 }).partial();
 
 export const productSubmissionSchema = productSubmissionObject.superRefine((value, ctx) => {
