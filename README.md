@@ -1,168 +1,148 @@
-# رواج (Ravaj)
+# Ravaaj
+### Discover, evaluate, and support Iranian digital products
 
-پلتفرم کشف، بازخورد و همراهی محصول‌های ایرانی — Next.js 16 + PostgreSQL + Redis.
+Ravaaj is a full-stack platform for discovering Iranian digital products and connecting the people behind them. It brings product discovery, maker profiles, community needs, collaboration, launch activity, and platform operations into one product.
 
-این نسخه از حالت «دموی in-memory» به یک اپ **عملیاتی و ماندگار** تبدیل شده است: همه‌ی کنش‌های
-کاربر و ادمین در PostgreSQL ذخیره می‌شوند. **درگاه پرداخت** همچنان آزمایشی است، اما OTP
-از طریق SMS.ir برای موبایل و Resend برای ایمیل ارسال می‌شود:
+**Live product:** https://www.ravaaj.ir  
+**فارسی:** [خلاصهٔ فارسی](#معرفی-فارسی)
 
-- **OTP موبایل:** قالب SMS.ir با شناسه `115980` و پارامتر `CODE`.
-- **OTP ایمیل:** ارسال از دامنه تاییدشده `ravaaj.ir` با Resend.
-- کد OTP در Production نه در پاسخ API و نه در لاگ نمایش داده نمی‌شود.
-- **پرداخت:** رجیستری قابل‌گسترش در `/admin/payment-gateways`؛ درگاه آزمایشی فقط برای کاربران
-  منتخب ادمین نمایش داده می‌شود. رکورد با `mock=true` ذخیره می‌شود و برای آزمودن کل چرخه روی
-  ظرفیت هدیه، سفارش، آمار، تسویه آزمایشی و اعلان اثر می‌گذارد؛ جابه‌جایی بانکی انجام نمی‌شود.
-- **سلامت سرویس:** مسیر عمومی `/api/health` فقط زنده‌بودن Process را اعلام می‌کند و مسیر محافظت‌شده‌ی `/api/health/ready` اتصال سرویس‌های حیاتی را
-  بدون افشای مقدار متغیرها گزارش می‌کند.
-- **گزارش خطا:** خطاهای عملیاتی سرور و شکست Cron در Incident پنل ذخیره می‌شوند؛ گزارش‌گر
-  سراسری Next.js نیز در هر دو Runtime Node/Edge به Webhook اختیاری وصل است. اطلاعات حساس پیش
-  از ذخیره یا ارسال حذف می‌شود.
-- **نگهداری روزانه:** یک Cron واحد، چرخه‌ی همراهی، یادآوری‌های موعدرسیده، ارسال دسته‌ای خبرنامه، ترمیم رسانه، پاک‌سازی فایل‌های یتیم و انقضای تأییدهای دوم را با checkpoint اجرا می‌کند و
-  Retry، شکست نهایی و تاریخ تحویل را نگه می‌دارد.
-- **رسانه ماندگار:** محیط Production فقط Vercel Blob را برای آپلود Runtime می‌پذیرد. URLهای
-  محلی `/uploads/media` در خروجی عمومی استفاده نمی‌شوند و تصاویر حذف‌شده پس از حداقل دو گزارش نمایش،
-  با HEAD سرور تأیید و ارجاع یتیم آن‌ها توسط Cron جدا می‌شود.
-- **فهرست محصولات:** جست‌وجو، نوع، وضعیت، مرتب‌سازی و Pagination از دیتابیس اعمال می‌شوند؛
-  صفحه عمومی دیگر به اولین ۲۴ محصول محدود نیست.
-- **CMS صفحه اصلی:** بنر فعال با جایگاه `landing`/`home`/`hero` از ماژول بنرهای ادمین روی
-  Hero صفحه اصلی اعمال می‌شود و در نبود تنظیم معتبر، طراحی پیش‌فرض حفظ خواهد شد.
+<p align="center">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black?logo=next.js">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-blue?logo=typescript">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql">
+  <img alt="Redis" src="https://img.shields.io/badge/Redis-ioredis-DC382D?logo=redis">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs">
+</p>
 
----
+## Product overview
 
-## پیش‌نیازها
-- [Node.js](https://nodejs.org) ۲۴
-- [Docker Desktop](https://www.docker.com/) (برای PostgreSQL و Redis)
+The platform is designed around two sides of the digital-product ecosystem:
 
-## راه‌اندازی (Windows / macOS / Linux)
+- **Discovery:** browse, search, filter, and explore products, makers, and public launches.
+- **Participation:** publish a product, share a need, find collaborators, follow activity, and take part in community campaigns.
 
-```bash
-# ۱) متغیرهای محیطی
-cp .env.example .env        # روی ویندوز PowerShell: Copy-Item .env.example .env
+The application also includes a dedicated operational workspace for moderation, user and product management, payments, communications, media, and platform health.
 
-# ۲) نصب وابستگی‌ها
+## Selected capabilities
+
+- Server-rendered product discovery with database-backed search, filters, sorting, and pagination.
+- Maker profiles, product submissions, launch scheduling, public needs, and collaboration flows.
+- User workspace and administrative operations with role-aware access checks.
+- OTP sign-in through configurable SMS and email providers.
+- Persistent application data with PostgreSQL and Prisma; Redis-backed OTP and session infrastructure.
+- Media workflows designed for persistent object storage, including validation and maintenance jobs.
+- Operational health/readiness endpoints, incident records, scheduled maintenance, and backup verification workflows.
+- SEO-focused product and category pages, metadata, and crawl-quality checks.
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+    Visitor[Visitors and makers] --> Web[Next.js App Router]
+    Admin[Administrators] --> Web
+    Web --> Domain[Application and domain services]
+    Domain --> DB[(PostgreSQL)]
+    Domain --> Cache[(Redis)]
+    Domain --> Media[(Vercel Blob)]
+    Scheduler[Scheduled maintenance] --> Domain
+    CI[GitHub Actions] --> Quality[Quality, integration and browser tests]
+    Quality --> Web
+~~~
+
+### Technology
+
+| Area | Technologies |
+|---|---|
+| Application | Next.js 16, React, TypeScript |
+| Data | PostgreSQL, Prisma |
+| Sessions and short-lived state | Redis, ioredis |
+| Media | Vercel Blob, Sharp |
+| Validation | Zod |
+| UI | Tailwind CSS, Lucide, Tiptap |
+| Testing | Node.js test runner, TypeScript, Playwright |
+| Delivery | GitHub Actions, Vercel, Docker Compose |
+
+## Run locally
+
+### Requirements
+
+- Node.js 24
+- Yarn and Corepack
+- Docker Desktop or Docker Engine
+
+### Setup
+
+~~~bash
+cp .env.example .env
+corepack enable
 yarn install --frozen-lockfile
-
-# ۳) بالا آوردن دیتابیس‌ها روی Docker (PostgreSQL + Redis)
 yarn db:up
-
-# ۴) ساخت جدول‌ها و ریختن داده‌ی نمونه
 yarn db:migrate
-yarn db:seed
-
-# ۵) اجرای برنامه
 yarn dev
-```
+~~~
 
-سپس [http://localhost:3005](http://localhost:3005) را باز کنید.
+Open http://localhost:3005.
 
-> پورت‌ها: PostgreSQL روی `localhost:55433` و Redis روی `localhost:6380` بالا می‌آیند. این‌ها در `docker-compose.yml`
-> و `.env` قابل تغییر هستند.
+The local Docker Compose configuration exposes PostgreSQL on port **55433** and Redis on **6380** by default. Adjust the environment file and Compose configuration together when changing ports.
 
-## ورود
+### Environment configuration
 
-- **کاربر:** صفحه‌ی `/auth` → موبایل یا ایمیل → کد OTP ارسال‌شده → ورود → تکمیل پروفایل.
-- **ادمین:** مسیر ورود از `ADMIN_LOGIN_PATH` خوانده می‌شود. برای توسعه محلی، در صورت خالی‌بودن این متغیر مسیر `/control-room/access` فعال است. مقدار پیش‌فرض seed محلی:
-  - ایمیل: `admin@ravaj.local`
-  - رمز: `Admin@12345`
-  - (در `.env` با `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` قابل تغییر است.)
-  - چند ادمین نمونه‌ی دیگر هم با همین رمز seed می‌شوند (مثلاً `finance@ravaj.local`).
+Start from **.env.example** and configure the values required by the services you intend to use. Common settings include:
 
-در production برای `ADMIN_LOGIN_PATH` یک مسیر خصوصی با ۲ تا ۴ بخش، حداقل ۱۸ کاراکتر و بدون واژه‌های `admin`، `login` یا `auth` تنظیم کنید. مسیر قدیمی `/admin/login`، endpoint قدیمی ورود و مسیرهای داخلی پیاده‌سازی همگی 404 می‌دهند. بازکردن `/admin` بدون نشست معتبر نیز مسیر ورود را افشا نمی‌کند و 404 برمی‌گرداند؛ ادمین باید مستقیماً مسیر تنظیم‌شده را باز کند. این مسیر خصوصی فقط احتمال اسکن خودکار را کم می‌کند و جایگزین MFA، رمز قوی یا rate limit نیست.
+- Database and Redis connection strings.
+- Session secrets and administrative account bootstrap values.
+- SMS and email provider credentials for OTP delivery.
+- Object-storage credentials for persistent media.
+- Cron and health-check secrets for operational jobs.
 
-`/admin` و `/me` با گارد سمت سرور محافظت می‌شوند؛ مسیر `/me` بدون نشست معتبر به ورود کاربر هدایت می‌شود.
+Never commit a real environment file, provider token, private key, or production credential. Values prefixed with **NEXT_PUBLIC_** are exposed to the browser.
 
-## تست سریعِ «همه‌چیز ذخیره می‌شود»
-1. با OTP موبایل یا ایمیل وارد شو و پروفایل را کامل کن → کاربر در جدول `users` می‌ماند.
-2. از `/me?view=product-submit` یک محصول ثبت کن → در `/admin/products` دیده می‌شود.
-3. در `/admin` با اکانت ادمین وارد شو و وضعیت همان محصول را تغییر بده → در `/admin/audit`
-   لاگ می‌خورد و بعد از ری‌استارت سرور هم باقی می‌ماند.
-4. در `/admin/payment-gateways` کاربر تست را به allowlist درگاه آزمایشی اضافه کن؛ سپس از یک
-   نیاز یا همراهی منتشرشده وارد پرداخت شو → درگاه را انتخاب کن → یکی از دو نتیجه را بزن → اثر را
-   در `/admin/payments`، سفارش، ظرفیت و آمار ببین. مسیر `/payment` به‌تنهایی سفارش ساختگی نمی‌سازد.
+> **Local seed warning:** the database seed command is optional and intended only for a disposable local database. It can replace existing sample data. Do not run it against production or a database containing data you need.
+
+## Quality checks
+
+The repository includes automated quality, integration, and browser-test workflows.
+
+~~~bash
+yarn typecheck
+yarn test:unit
+yarn test:e2e
+yarn build
+~~~
+
+Useful CI entry points:
+
+~~~bash
+yarn ci:quality
+yarn ci:integration
+yarn ci:e2e
+~~~
+
+The main CI workflow provisions PostgreSQL and Redis, applies migrations, runs quality gates, and executes browser tests. Some integration and deployment workflows require secrets configured in GitHub or the deployment environment.
+
+## Important implementation boundaries
+
+- The payment workflow supports a mock provider for exercising the application flow. It does **not** move real money or replace a production payment gateway.
+- SMS, email, Redis, database, and object-storage integrations require valid environment configuration.
+- A private or unguessable administrative URL is only an additional barrier; it is not a replacement for strong credentials, MFA, rate limiting, and server-side authorization.
+
+## Repository map
+
+| Path | Responsibility |
+|---|---|
+| **app/** | Public routes, user workspace, admin workspace, and API routes |
+| **lib/** | Authentication, domain logic, data access, media, payments, and maintenance |
+| **prisma/** | Database schema, migrations, and seed/bootstrap utilities |
+| **tests/** | Integration and browser test suites |
+| **scripts/** | Quality gates, release checks, operational tools, and local development helpers |
+| **.github/workflows/** | CI, backup verification, release, and operational workflows |
+
+## معرفی فارسی
+
+**رواج** یک پلتفرم فول‌استک برای کشف و معرفی محصولات دیجیتال ایران است. کاربران می‌توانند محصولات و سازندگان را پیدا کنند، محصول خود را معرفی کنند، نیاز خود را ثبت کنند و برای همکاری با دیگران ارتباط بگیرند. در کنار بخش عمومی، پنل کاربری و پنل مدیریتی برای اداره و پایش سرویس وجود دارد.
+
+این پروژه با **Next.js، TypeScript، PostgreSQL، Prisma و Redis** توسعه داده شده و شامل احراز هویت OTP، مدیریت رسانه، تست خودکار، گردش‌کارهای CI و ابزارهای نگهداری عملیاتی است. درگاه پرداخت موجود در نسخهٔ فعلی آزمایشی است و تراکنش بانکی واقعی انجام نمی‌دهد.
 
 ---
 
-## معماری
-
-- **PostgreSQL (Prisma):** موجودیت‌های اصلیِ سایت عمومی (کاربر، سازنده، محصول، نیاز، کمپین،
-  پرداخت، کامنت/گفت‌وگو، واکنش) جدول‌های نرمال هستند. اسکیمای کامل در `prisma/schema.prisma`.
-- **`admin_records` (JSONB):** موجودیت‌های عملیاتی پنل ادمین (تسویه، Refund، صف‌ها، Evidence و …)
-  به‌صورت عمومی ذخیره می‌شوند تا همه‌ی ادیت‌های ادمین ماندگار باشند. لایه‌ی دسترسی: `lib/admin/store.ts`.
-- **Redis (ioredis):** کدهای OTP و session های کاربر/ادمین. کلاینت: `lib/redis.ts`.
-- **Auth:** OTP کاربر در `lib/auth/otp.ts`، session در `lib/auth/session.ts`، ورود ادمین در
-  `lib/auth/admin-auth.ts`. گاردها در `proxy.ts` (در Next 16 جایگزین `middleware.ts`) + بررسی
-  نهایی در `app/admin/layout.tsx`.
-- **ایده = نیاز:** ایده و نیاز یک موجودیت‌اند («کاش یکی می‌ساخت»)؛ هر دو فرم در جدول `needs`
-  ذخیره می‌شوند و `/admin/ideas` به `/admin/needs` ریدایرکت می‌شود.
-
-## اسکریپت‌ها
-| دستور | کار |
-| --- | --- |
-| `yarn dev` | اجرای توسعه |
-| `yarn build` / `yarn start` | بیلد و اجرای پروداکشن (بدون تغییر دیتابیس) |
-| `yarn release` | اجرای Migration و اطمینان از وجود ادمین؛ در مرحله Release اجرا شود |
-| `yarn typecheck` | بررسی تایپ‌ها (`tsc --noEmit`) |
-| `yarn test:unit` | تست‌های Campaign، Auth، Media، Maintenance و سیاست پرداخت |
-| `yarn test:e2e` | تست‌های مرورگری کامل |
-| `yarn db:up` / `yarn db:down` | روشن/خاموش کردن کانتینرهای دیتابیس |
-| `yarn db:migrate` | ساخت migration توسعه |
-| `yarn db:deploy` | اعمال migration های آماده در Production |
-| `yarn db:seed` | ریختن داده‌ی نمونه |
-| `yarn db:studio` | Prisma Studio (مرور دیتابیس) |
-| `yarn media:audit` | بررسی URLهای محلی، حذف‌شده یا غیرقابل دریافت بدون تغییر دیتابیس |
-| `yarn media:repair` | حذف ارجاع تصویرهای خراب و انتخاب اولین تصویر سالم به‌عنوان کاور جایگزین |
-
-> `db:seed` تخریبی است و داده‌های فعلی را پاک می‌کند. اجرای آن در Production کاملاً
-> مسدود است؛ روی دیتابیس آزمایشی غیرمحلی نیز فقط با تایید صریح
-> `ALLOW_DESTRUCTIVE_SEED=I_UNDERSTAND_THIS_WIPES_DATA` اجرا می‌شود.
-
-## افزودن درگاه واقعی در آینده
-
-درگاه‌های Zarinpal، IDPay، NextPay و Custom را می‌توان از پنل ثبت کرد، اما تا زمانی که Adapter
-سرور و Merchant Secret مربوطه اضافه نشده باشد عمداً قابل فعال‌سازی نیستند. Secret مرچنت نباید در
-دیتابیس یا فرم پنل ذخیره شود؛ فقط در Environmentهای Vercel قرار می‌گیرد. پس از پیاده‌سازی callback،
-verify امضای Provider و reconciliation، همان رجیستری و UI انتخاب درگاه بدون بازطراحی قابل استفاده است.
-
-## انتشار روی Vercel
-
-متغیرهای `DATABASE_URL`، `DIRECT_URL`، `REDIS_URL`، `SESSION_SECRET`، `NEXT_PUBLIC_SITE_URL`،
-`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY` و `EMAIL_OTP_FROM` را در
-Vercel تنظیم کنید. ورود ایمیلی با آماده‌بودن Resend فعال می‌شود، مگر اینکه
-`EMAIL_LOGIN_ENABLED=false` تنظیم شده باشد. برای فرم تماس نیز `CONTACT_NOTIFICATION_TO`
-لازم است. مقدار
-`NEXT_PUBLIC_SITE_URL` باید `https://www.ravaaj.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
-پیش از انتشار نسخه دارای Migration، `yarn release` را با متغیرهای Production در یک Job امن اجرا کنید.
-Workflow دستی `.github/workflows/release-database.yml` برای همین کار وجود دارد؛ Migration هرگز داخل
-Build یا Preview اجرا نمی‌شود. Workflow هفتگی `backup-restore-verify.yml` نیز Backup را واقعاً روی
-یک دیتابیس موقت Restore و صحت جدول‌ها و Constraintها را بررسی می‌کند.
-پیش از انتشار، `SESSION_SECRET` و رمز ادمین را عوض کنید، ایمیل واقعی ادمین‌ها را ثبت کنید و پس از
-آزمایش ارسال ایمیل، `ADMIN_REQUIRE_MFA=true` و `NODE_ENV=production` باشد.
-
-`yarn release` بعد از Migration وجود ادمین فعال را بررسی می‌کند. در اولین Release، متغیرهای
-`ADMIN_SEED_EMAIL` و `ADMIN_SEED_PASSWORD` را در Environment امن Workflow تنظیم کنید تا ادمین
-ساخته شود. در Releaseهای بعدی، رمز تنظیم‌شده با هش دیتابیس کنترل می‌شود اما خودکار تغییر نمی‌کند.
-برای چرخش اضطراری رمز، گزینه `rotate_admin_password` را فقط در یک اجرای کنترل‌شده فعال کنید؛
-پس از موفقیت، اجرای بعدی باید با مقدار `false` انجام شود. تغییر `ADMIN_SEED_PASSWORD` در Vercel
-به‌تنهایی رمز ذخیره‌شده در دیتابیس را تغییر نمی‌دهد.
-
-برای Cron فقط متغیر `CRON_SECRET` را در Vercel ثبت کنید. فایل `vercel.json` دقیقاً یک اجرای
-روزانه برای مسیر `/api/cron/daily-maintenance` دارد تا با محدودیت پلن رایگان Vercel سازگار باشد.
-Worker چرخه‌ی همراهی، یادآوری لانچ، ترمیم رسانه، حذف فایل‌های یتیم و انقضای درخواست‌های تأیید
-دوم را با deadline، سقف رکورد و checkpoint اجرا می‌کند. اگر داده‌ها در یک اجرا تمام نشوند، اجرای
-روز بعد از همان نقطه ادامه می‌دهد. مسیرهای Cron قدیمی عمداً پاسخ `410 Gone` می‌دهند.
-
-شماره خط SMS.ir با `SMS_IR_LINE_NUMBER` تنظیم می‌شود. در صورت داشتن سامانه هشدار، آدرس
-Webhook را در `OPS_ALERT_WEBHOOK_URL` قرار دهید. `/api/health` فقط liveness عمومی است؛
-readiness کامل را با هدر `Authorization: Bearer <HEALTHCHECK_SECRET>` از مسیر
-`/api/health/ready` بررسی کنید. این مسیر اجرای موفق Cron روزانه در ۳۶ ساعت گذشته را نیز کنترل
-می‌کند. مقادیر `DAILY_CRON_*` در `.env.example` برای تابع ۶۰ ثانیه‌ای Vercel محافظه‌کارانه‌اند.
-
-پس از اولین انتشار این نسخه، ابتدا `yarn media:audit` را با متغیرهای Production اجرا کنید. این
-دستور فقط گزارش می‌دهد. سپس برای حذف URLهای محلی/404 و انتخاب اولین تصویر سالم موجود،
-`yarn media:repair` را اجرا کنید. Repair فایل حذف‌شده را بازسازی نمی‌کند؛ اگر همان تصویر لازم است،
-پس از Repair آن را از فرم محصول دوباره آپلود کنید. خطاهای جدید تصویر در پنل Incident ثبت می‌شوند.
-
-آیکون‌های سایت فقط از فایل‌های موجود `public/icons/ravaj.svg` و
-`public/icons/ravaj.ico` خوانده می‌شوند. پروژه هیچ favicon یا PNG جدیدی تولید، تبدیل یا
-جایگزین نمی‌کند. پس از تغییر این فایل‌ها یا انتشار نسخه جدید، cache مرورگر را پاک کنید تا
-آیکون تازه نمایش داده شود.
+**Engineering and product development:** Alireza Ruohi
