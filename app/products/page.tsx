@@ -29,7 +29,21 @@ export async function generateMetadata({
     : {};
 }
 
-async function getInitialProducts(category?: string, kindGroup?: "website" | "app" | "digital"): Promise<{
+type ProductsPageSort = "hot" | "newest" | "support";
+
+function resolveInitialSort(raw?: string | string[]): ProductsPageSort {
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim().toLowerCase();
+  if (value === "newest") return "newest";
+  if (value === "support") return "support";
+  if (value === "top" || value === "popular" || value === "hot") return "hot";
+  return "hot";
+}
+
+async function getInitialProducts(
+  category?: string,
+  kindGroup?: "website" | "app" | "digital",
+  sort: "popular" | "newest" | "support" = "popular",
+): Promise<{
   products: ApiProduct[];
   sponsoredProducts: ApiProduct[];
   total: number;
@@ -40,7 +54,7 @@ async function getInitialProducts(category?: string, kindGroup?: "website" | "ap
     const options = {
       page: 1,
       pageSize: PRODUCTS_PER_PAGE,
-      sort: "popular" as const,
+      sort,
       category,
       kindGroup,
     };
@@ -82,7 +96,7 @@ async function getGlobalTopProducts(): Promise<ApiProduct[]> {
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string | string[]; type?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; type?: string | string[]; sort?: string | string[] }>;
 }) {
   const params = await searchParams;
   const rawCategory = Array.isArray(params.category)
@@ -91,9 +105,11 @@ export default async function ProductsPage({
   const category = resolveProductCategoryQuery(rawCategory);
   const rawType = Array.isArray(params.type) ? params.type[0] : params.type;
   const kindGroup = rawType === "website" || rawType === "app" || rawType === "digital" ? rawType : undefined;
+  const initialSort = resolveInitialSort(params.sort);
+  const dbSort = initialSort === "newest" ? "newest" : initialSort === "support" ? "support" : "popular";
   const [initial, globalTopProducts] = await Promise.all([
-    getInitialProducts(category, kindGroup),
-    category || kindGroup ? getGlobalTopProducts() : Promise.resolve(undefined),
+    getInitialProducts(category, kindGroup, dbSort),
+    category || kindGroup ? getGlobalTopProducts() : dbSort !== "popular" ? getGlobalTopProducts() : Promise.resolve(undefined),
   ]);
   const topProducts = globalTopProducts ?? initial.products.slice(0, PODIUM_SIZE);
 
@@ -102,13 +118,14 @@ export default async function ProductsPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(category || kindGroup ? productsCollectionStructuredData : withProductsItemList(initial.products)),
+          __html: serializeJsonLd(category || kindGroup || dbSort !== "popular" ? productsCollectionStructuredData : withProductsItemList(initial.products)),
         }}
       />
       <ProductListClient
-        key={JSON.stringify([category, kindGroup])}
+        key={JSON.stringify([category, kindGroup, initialSort])}
         initialCategory={category}
         initialKind={kindGroup}
+        initialSort={initialSort}
         initialProducts={initial.products}
         initialTopProducts={topProducts}
         initialSponsoredProducts={initial.sponsoredProducts}

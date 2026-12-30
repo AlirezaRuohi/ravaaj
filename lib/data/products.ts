@@ -583,18 +583,33 @@ async function loadPublicProducts(options: ProductListOptions = {}): Promise<Pro
     orderedIds = await orderedProductIds(options, (page - 1) * pageSize, pageSize);
   } catch (error) {
     console.error("[products:list] ranked query failed; using public Prisma fallback", error);
-    const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "oldest"
-      ? [{ publishedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }]
-      : options.sort === "support"
-        ? [{ reactionCount: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }]
-        : [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }];
-    orderedIds = await prisma.product.findMany({
-      where: publicProductWhere(options),
-      orderBy,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: { id: true },
-    });
+    if (options.sort === "popular") {
+      const rankMap = await computeRanking();
+      const candidates = await prisma.product.findMany({
+        where: publicProductWhere(options),
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+        select: { id: true, slug: true },
+      });
+      candidates.sort(
+        (a, b) =>
+          (rankMap.get(a.slug)?.rank ?? Number.MAX_SAFE_INTEGER) -
+          (rankMap.get(b.slug)?.rank ?? Number.MAX_SAFE_INTEGER),
+      );
+      orderedIds = candidates.slice((page - 1) * pageSize, page * pageSize).map(({ id }) => ({ id }));
+    } else {
+      const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "oldest"
+        ? [{ publishedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }]
+        : options.sort === "support"
+          ? [{ reactionCount: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }]
+          : [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }];
+      orderedIds = await prisma.product.findMany({
+        where: publicProductWhere(options),
+        orderBy,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: { id: true },
+      });
+    }
   }
   if (!orderedIds.length) return [];
   const position = new Map(orderedIds.map((row, index) => [row.id, index]));

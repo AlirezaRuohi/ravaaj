@@ -58,6 +58,7 @@ type Product = {
   growth: string;
   participants: RecommendedProductParticipant[];
   participantCount: number;
+  rank?: number;
   badge?: string;
   badgeTone?: "purple" | "green" | "blue" | "orange";
   isLandingFeatured?: boolean;
@@ -597,13 +598,13 @@ function LeadersCard({ products }: { products: Product[] }) {
             </div>
 
             <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", medals[index] ?? medals[4])}>
-              {index + 1}
+              {item.rank && item.rank > 0 && item.rank < 999 ? item.rank : index + 1}
             </span>
           </Link>
         ))}
       </div>
 
-      <Link href="/products?sort=top" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
+      <Link href="/products?sort=popular" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
         مشاهده همه برترین‌ها
         <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover/all:-translate-x-1" />
       </Link>
@@ -732,6 +733,7 @@ function mergeRealProduct(slot: Product, real: RecommendedProduct, index: number
     growth,
     participants: real.participants ?? [],
     participantCount: Number(real.participantCount ?? real.participants?.length ?? 0),
+    rank: real.rank,
     badge: landingBadge.badge,
     badgeTone: landingBadge.badgeTone,
     isLandingFeatured: landingBadge.isLandingFeatured,
@@ -740,9 +742,16 @@ function mergeRealProduct(slot: Product, real: RecommendedProduct, index: number
   };
 }
 
-export default function RecommendedProductsSection({ initialProducts }: { initialProducts: RecommendedProduct[] | null }) {
+export default function RecommendedProductsSection({
+  initialProducts,
+  initialTopProducts = null,
+}: {
+  initialProducts: RecommendedProduct[] | null;
+  initialTopProducts?: RecommendedProduct[] | null;
+}) {
   const [activeTab, setActiveTab] = useState<LandingTabKey>("all");
   const [realProducts, setRealProducts] = useState<RecommendedProduct[] | null>(initialProducts);
+  const [realTopProducts, setRealTopProducts] = useState<RecommendedProduct[] | null>(initialTopProducts);
   const [initialError, setInitialError] = useState(initialProducts === null);
   const [tabResult, setTabResult] = useState<{ key: string; products: RecommendedProduct[]; error: boolean } | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -753,14 +762,33 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
 
   async function retryInitialProducts() {
     setInitialError(false);
-    try {
-      const response = await fetch("/api/products?pageSize=24&sort=newest&includeTotal=false", { cache: "no-store" });
-      if (!response.ok) throw new Error("products unavailable");
-      const data = await response.json();
-      if (!Array.isArray(data.products)) throw new Error("invalid product list");
-      setRealProducts(selectRecommendedProducts(data.products as RecommendedProductCandidate[]));
-    } catch {
+    const [newestResult, topResult] = await Promise.allSettled([
+      fetch("/api/products?pageSize=24&sort=newest&includeTotal=false", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("products unavailable");
+          const data = await response.json();
+          if (!Array.isArray(data.products)) throw new Error("invalid product list");
+          return selectRecommendedProducts(data.products as RecommendedProductCandidate[]);
+        }),
+      fetch("/api/products?page=1&pageSize=5&sort=popular&includeTotal=false", {
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("top products unavailable");
+          const data = await response.json();
+          if (!Array.isArray(data.products)) throw new Error("invalid top product list");
+          return (data.products as RecommendedProductCandidate[]).slice(0, 5).map(toRecommendedProduct);
+        }),
+    ]);
+
+    if (newestResult.status === "fulfilled") {
+      setRealProducts(newestResult.value);
+    } else {
       setInitialError(true);
+    }
+    if (topResult.status === "fulfilled") {
+      setRealTopProducts(topResult.value);
     }
   }
 
@@ -795,12 +823,27 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
     [realProducts],
   );
 
+  const leaderProducts = useMemo(() => {
+    const mapped = (realTopProducts ?? []).map((real, i) =>
+      mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i),
+    );
+    const sorted = [...mapped]
+      .sort((a, b) => {
+        const rankA = a.rank && a.rank > 0 && a.rank < 999 ? a.rank : 999;
+        const rankB = b.rank && b.rank > 0 && b.rank < 999 ? b.rank : 999;
+        return rankA - rankB;
+      })
+      .slice(0, 5);
+    const hasContiguousRanks = sorted.every((item, index) => item.rank === index + 1);
+    return hasContiguousRanks ? sorted : sorted.map((item, index) => ({ ...item, rank: index + 1 }));
+  }, [realTopProducts]);
+
   const filtered = useMemo(
     () => selectedProducts.map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
     [selectedProducts],
   );
 
-  if (!displayProducts.length) {
+  if (!displayProducts.length && !leaderProducts.length) {
     return (
       <section id="recommended-products" aria-labelledby={SECTION_TITLE_ID} className="mx-auto flex min-h-56 max-w-5xl flex-col items-center justify-center gap-4 px-4 py-8 text-center">
         <h2 id={SECTION_TITLE_ID} className="text-xl font-black text-slate-950">محصولات پیشنهادی</h2>
@@ -820,14 +863,14 @@ export default function RecommendedProductsSection({ initialProducts }: { initia
       <div className="mx-auto w-full max-w-[1720px]">
         <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">
-            <LeadersCard products={displayProducts} />
+            <LeadersCard products={leaderProducts} />
           </div>
 
           <div>
             <HeaderBlock
               activeTab={activeTab}
               onSelect={setActiveTab}
-              mobileContentBeforeFilters={<LeadersCard products={displayProducts} />}
+              mobileContentBeforeFilters={<LeadersCard products={leaderProducts} />}
             />
 
             {activeTab === "all" ? (

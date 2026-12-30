@@ -4,6 +4,7 @@ import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { publicReadCache } from "@/lib/cache/public-discovery";
 import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
+import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -91,7 +92,10 @@ const PRODUCT_WEIGHTS = { vote: 5, support: 4, discussion: 3, follow: 2, reactio
 
 async function loadProductRanking(): Promise<Map<string, RankInfo>> {
   const products = await prisma.product.findMany({
-    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+    where: {
+      status: { in: PUBLIC_REVIEW_STATUSES },
+      AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER],
+    },
     select: { id: true, slug: true, reactionCount: true, createdAt: true, publishedAt: true },
   });
   if (products.length === 0) return new Map();
@@ -188,7 +192,12 @@ async function loadProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
       select: { slug: true, type: true, createdAt: true },
     }),
     prisma.discussion.findMany({
-      where: { productId: { in: productIds }, createdAt: { gte: lookbackStart } },
+      where: {
+        productId: { in: productIds },
+        createdAt: { gte: lookbackStart },
+        deletedAt: null,
+        moderationStatus: "published",
+      },
       select: { productId: true, createdAt: true },
     }),
     prisma.reaction.findMany({

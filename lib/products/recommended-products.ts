@@ -10,6 +10,7 @@ export type RecommendedProduct = Pick<ProductSummary,
   | "isLandingFeatured" | "publisher"
 > & {
   subtitle: string;
+  rank?: number;
   participants?: RecommendedProductParticipant[];
   participantCount?: number;
 };
@@ -30,6 +31,7 @@ export function toRecommendedProduct(product: RecommendedProductCandidate): Reco
     supportCount: product.supportCount,
     discussionCount: product.discussionCount,
     growthPercent: product.growthPercent,
+    rank: product.rank,
     participants: product.participants,
     participantCount: product.participantCount,
     tags: product.tags,

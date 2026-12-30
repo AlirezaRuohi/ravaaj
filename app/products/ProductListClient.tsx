@@ -187,6 +187,7 @@ function statusDot(status: ProductStatus) {
 type ProductListClientProps = {
   initialCategory?: string;
   initialKind?: ProductKindFilter;
+  initialSort?: SortKey;
   initialProducts?: ApiProduct[];
   initialTopProducts?: ApiProduct[];
   initialSponsoredProducts?: ApiProduct[];
@@ -198,6 +199,7 @@ type ProductListClientProps = {
 export default function ProductListClient({
   initialCategory,
   initialKind,
+  initialSort = "hot",
   initialProducts = [],
   initialTopProducts = [],
   initialSponsoredProducts = [],
@@ -209,7 +211,7 @@ export default function ProductListClient({
   const [activeType, setActiveType] = useState<ProductType>(initialType);
   const [resultsQuery, setResultsQuery] = useState("");
   const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([]);
-  const [sort, setSort] = useState<SortKey>("hot");
+  const [sort, setSort] = useState<SortKey>(initialSort);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<Product[]>(() => initialProducts.map(apiToProduct));
@@ -234,7 +236,7 @@ export default function ProductListClient({
       currentPage === 1 &&
       activeType === initialType &&
       activeStatuses.length === 0 &&
-      sort === "hot" &&
+      sort === initialSort &&
       search.trim() === ""
     ) {
       return;
@@ -297,7 +299,7 @@ export default function ProductListClient({
       },
       onSettled: () => setIsLoadingProducts(false),
     });
-  }, [activeStatuses, activeType, currentPage, initialCategory, initialDataLoaded, initialType, search, sort]);
+  }, [activeStatuses, activeType, currentPage, initialCategory, initialDataLoaded, initialSort, initialType, search, sort]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -1574,6 +1576,7 @@ function TopProductsPodium({ products }: { products: Product[] }) {
   if (products.length === 0) return null;
 
   const rankedProducts = [...products].sort((a, b) => a.rank - b.rank).slice(0, 3);
+  const hasContiguousRanks = rankedProducts.every((item, index) => item.rank === index + 1);
 
   return (
     <section
@@ -1604,8 +1607,12 @@ function TopProductsPodium({ products }: { products: Product[] }) {
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-3 overflow-visible sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:mt-10 lg:grid-cols-3 lg:items-end lg:gap-5 xl:gap-6">
-        {rankedProducts.map((product) => (
-          <TopProductPodiumCard key={product.slug} product={product} />
+        {rankedProducts.map((product, index) => (
+          <TopProductPodiumCard
+            key={product.slug}
+            product={product}
+            displayRank={hasContiguousRanks ? product.rank : index + 1}
+          />
         ))}
       </div>
 
@@ -1615,15 +1622,17 @@ function TopProductsPodium({ products }: { products: Product[] }) {
 
 const TopProductPodiumCard = memo(function TopProductPodiumCard({
   product,
+  displayRank,
 }: {
   product: Product;
+  displayRank?: number;
 }) {
   const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
     productSlug: product.slug,
     placement: "products",
     placementId: "products-top-podium",
   });
-  const rank = product.rank;
+  const rank = displayRank ?? product.rank;
   const isFirst = rank === 1;
   const rankLabel = rank === 1 ? "رتبه اول" : rank === 2 ? "رتبه دوم" : rank === 3 ? "رتبه سوم" : `رتبه ${toPersianDigits(rank)}`;
 

@@ -15,7 +15,7 @@ import SponsoredProductsSection from "@/components/promotions/SponsoredProductsS
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListProducts } from "@/lib/data/products";
-import { selectRecommendedProducts } from "@/lib/products/recommended-products";
+import { selectRecommendedProducts, toRecommendedProduct } from "@/lib/products/recommended-products";
 import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
@@ -187,7 +187,7 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
 }
 
 export default async function Home() {
-  const [cms, initialNeeds, initialHamrahi, initialProducts] = await Promise.all([
+  const [cms, initialNeeds, initialHamrahi, initialProducts, initialTopProducts] = await Promise.all([
     getHomeLandingConfig(),
     getInitialHomeNeeds(),
     getInitialHomeHamrahi(),
@@ -195,6 +195,12 @@ export default async function Home() {
       .then(selectRecommendedProducts)
       .catch((error) => {
         console.error("[home:products] initial server render failed", error);
+        return null;
+      }),
+    dbListProducts({ page: 1, pageSize: 5, sort: "popular" })
+      .then((products) => products.map(toRecommendedProduct))
+      .catch((error) => {
+        console.error("[home:top-products] initial server render failed", error);
         return null;
       }),
   ]);
@@ -213,7 +219,7 @@ export default async function Home() {
         <HomeAmbientBand tone="violet">
           <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
           <SponsoredProductsSection />
-          <RecommendedProductsSection initialProducts={initialProducts} />
+          <RecommendedProductsSection initialProducts={initialProducts} initialTopProducts={initialTopProducts} />
         </HomeAmbientBand>
 
         <HomeAmbientBand tone="lilac">

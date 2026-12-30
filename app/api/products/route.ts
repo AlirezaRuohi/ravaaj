@@ -50,7 +50,11 @@ export async function GET(request: Request) {
     const allowedStatus = new Set(["ready", "launched", "sale", "beta", "building"] as const);
     const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "launched" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "launched" | "sale" | "beta" | "building"));
     const sortValue = search.get("sort");
-    const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
+    const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support"
+      ? sortValue
+      : sortValue === "top" || sortValue === "hot"
+        ? "popular"
+        : "newest";
     const options = { page, pageSize, query, category, kindGroup, primaryKind, statusGroups, sort } as const;
     const includeTotal = search.get("includeTotal") !== "false";
     const [products, total] = includeTotal
