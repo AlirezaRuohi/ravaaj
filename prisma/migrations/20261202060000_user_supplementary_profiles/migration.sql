@@ -13,7 +13,25 @@ CREATE TABLE IF NOT EXISTS "public"."user_supplementary_profiles" (
 );
 
 ALTER TABLE "public"."user_supplementary_profiles" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE "public"."user_supplementary_profiles" FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."user_supplementary_profiles" TO service_role;
+
+-- Supabase defines these API roles; standard PostgreSQL deployments may not.
+-- The application uses the database only through its trusted server-side Prisma user.
+REVOKE ALL ON TABLE "public"."user_supplementary_profiles" FROM PUBLIC;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON TABLE public.user_supplementary_profiles FROM anon';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE 'REVOKE ALL ON TABLE public.user_supplementary_profiles FROM authenticated';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.user_supplementary_profiles TO service_role';
+    END IF;
+END
+$$;
 
 COMMIT;
