@@ -67,20 +67,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS "contact_message_replies_sendRequestId_key"
 CREATE INDEX IF NOT EXISTS "contact_message_replies_messageId_createdAt_idx"
   ON "contact_message_replies" ("messageId", "createdAt");
 
--- The application reaches PostgreSQL only through server-side Prisma, like every
--- other public-schema table. Deny browser Data API roles and keep the trusted
--- server role working; RLS is enabled but not forced (server roles bypass it).
+-- The application reaches PostgreSQL only through server-side Prisma.
+-- RLS remains enabled and is not forced. Supabase API roles are managed
+-- conditionally so this migration also works on standard PostgreSQL (Bavrik).
 ALTER TABLE "contact_message_status_events" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "contact_message_notes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "contact_message_replies" ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL PRIVILEGES ON TABLE
   "contact_message_status_events", "contact_message_notes", "contact_message_replies"
-  FROM PUBLIC, anon, authenticated;
+  FROM PUBLIC;
 
-GRANT SELECT, INSERT ON TABLE
-  "contact_message_status_events", "contact_message_notes"
-  TO service_role;
-GRANT SELECT, INSERT, UPDATE ON TABLE "contact_message_replies" TO service_role;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL PRIVILEGES ON TABLE contact_message_status_events, contact_message_notes, contact_message_replies FROM anon';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL PRIVILEGES ON TABLE contact_message_status_events, contact_message_notes, contact_message_replies FROM authenticated';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    EXECUTE 'GRANT SELECT, INSERT ON TABLE contact_message_status_events, contact_message_notes TO service_role';
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE ON TABLE contact_message_replies TO service_role';
+  END IF;
+END
+$$;
 
 COMMIT;
